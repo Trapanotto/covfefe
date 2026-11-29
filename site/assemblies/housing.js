@@ -76,11 +76,12 @@ export function build(ctx) {
   // ================================================================ 102 Bodenwanne (ABS)
   {
     // Boden y 6…8,5 mit Fußtöpfen und Aquastop-Mulde, Wände y 6…30, vorne offen (Schale/Trester)
-    const floor = plateXZ(rr(-117.5, 117.5, -212.5, 214.5, 3), [
+    // vorne endet der Boden bei z 209,5 hinter der Schalen-Frontblende (z 210…214), Wände bei z 212 hinter dem Einschubrahmen 128
+    const floor = plateXZ(rr(-117.5, 117.5, -212.5, 209.5, 3), [
       ...[[-95, -190], [95, -190], [-95, 190], [95, 190]].map(([x, z]) => circ(x, z, 14.5, 28)),
       circ(-85, -170, 20, 32),
     ], 6, 2.5, { bevel: 0.6 });
-    const walls = profileY([[-118.75, 214], [-118.75, -213.75, 3], [118.75, -213.75, 3], [118.75, 214]], 2.5, 6, 24, { bevel: 1.0 });
+    const walls = profileY([[-118.75, 212], [-118.75, -213.75, 3], [118.75, -213.75, 3], [118.75, 212]], 2.5, 6, 24, { bevel: 1.0 });
     const pocket = kit.lathe([[5.2, 10], [14.5, 10], [14.5, 6], [16, 6], [16, 12, 0.5], [5.2, 12]], { segments: 28, closed: true });
     const pockets = [[-95, -190], [95, -190], [-95, 190], [95, 190]].map(([x, z]) => pocket.clone().translate(x, 0, z));
     // Aquastop-Mulde (Ø40, 5 mm tiefer) mit zwei Elektroden-Aufnahmen
@@ -125,11 +126,11 @@ export function build(ctx) {
     // Langlöcher im Bereich unter der Schale (Ablauf / Gewichtsreduktion), Rasterbohrungen Ø4,5 hinten
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) holes.push(slotP(-66 + i * 44, 30 + j * 42, 30, 8));
     for (let i = 0; i < 6; i++) holes.push(circ(-20 + i * 20, -100, 2.25, 12));
-    const plate = plateXZ(rr(-116, 116, -212, 212, 4), holes, 12, 1.5, { bevel: 0.3, seg: 1 });
+    const plate = plateXZ(rr(-116, 116, -212, 208, 4), holes, 12, 1.5, { bevel: 0.3, seg: 1 });
     const parts = [plate];
-    // Abkantungen nach unten (Steifigkeit), Biegeradius als Fase
-    parts.push(bx(-116, -114.5, 9, 12.6, -212, 212, 0.5), bx(114.5, 116, 9, 12.6, -212, 212, 0.5));
-    parts.push(bx(-114.5, 114.5, 9, 12.6, 210.5, 212, 0.5), bx(-114.5, 114.5, 9, 12.6, -212, -210.5, 0.5));
+    // Abkantungen nach unten (Steifigkeit), Biegeradius als Fase; vorne bei z 208 (hinter der Schalen-Frontblende)
+    parts.push(bx(-116, -114.5, 9, 12.6, -212, 208, 0.5), bx(114.5, 116, 9, 12.6, -212, 208, 0.5));
+    parts.push(bx(-114.5, 114.5, 9, 12.6, 206.5, 208, 0.5), bx(-114.5, 114.5, 9, 12.6, -212, -210.5, 0.5));
     // Sicken (nach oben, 1,5 hoch) im hinteren Bereich
     for (const x of [-85, 45, 88]) parts.push(kit.roundedBox(8, 3, 120, 1.4, { segments: 2 }).translate(x, 13.5, -120));
     parts.push(kit.roundedBox(150, 3, 8, 1.4, { segments: 2 }).translate(-20, 13.5, -165));
@@ -138,7 +139,7 @@ export function build(ctx) {
     for (const s of [-1, 1]) for (const z of SW_BOT) parts.push(M4D(s * 110, z));
     for (const x of STRUT_BOT) parts.push(M4D(x, -200));
     parts.push(M4D(56, -180));
-    P({ number: '101', name: 'Bodenrahmen', material: 'DC01 verzinkt', spec: '232 × 424 × 1,5, Abkantung 3,5, 4 Sicken, 13 Durchzüge M4/M6 (Gewinde geformt), Langlöcher 30 × 8', mesh: kit.mergeParts(parts), mat: 'steelZinc', explode: [0, -20, 0], step: 102 });
+    P({ number: '101', name: 'Bodenrahmen', material: 'DC01 verzinkt', spec: '232 × 420 × 1,5, Abkantung 3,5, 4 Sicken, 13 Durchzüge M4/M6 (Gewinde geformt), Langlöcher 30 × 8', mesh: kit.mergeParts(parts), mat: 'steelZinc', explode: [0, -20, 0], step: 102 });
     // Kabeldurchführung, Erdungsbolzen
     norm.rubberMount(asm, { type: 'grommet', d: 20, h: 6, sheet: 1.5, bore: 12, at: [10, 12.75, -130], dir: [0, 1, 0], step: 102.5 });
     norm.screwSet(asm, { size: 'M4x6', at: [56, 13.5, -180], dir: [0, -1, 0], step: 102.5 });
@@ -334,13 +335,14 @@ export function build(ctx) {
   }
 
   // ================================================================ 118 Frontrahmen + 119 Nischen-Rückwand
-  const NX = 55, NY1 = 252.5, NZ = 130;
+  const NX = 55, NY0 = 90.6, NY1 = 252.5, NZ = 130;
   {
     const outline = [[-116, 92], [-NX, 92], [-NX, NY1, 6], [NX, NY1, 6], [NX, 92], [116, 92], [116, 268, 4], [-116, 268, 4]];
     const plate = plateXY(outline, [], 212.5, 2.5, { bevel: 0.9 });
     const inner = [];
     for (const s of [-1, 1]) {
-      inner.push(plateYZ(rr(NZ, 212.6, 92, NY1 + 2.5, 0), [], s > 0 ? NX - 2.5 : -NX, 2.5, { bevel: 0.5 }));
+      // Nischenwangen reichen bis y 90,6 – darunter setzen die Wangen des Schaleneinsatzes (front 845) bündig fort
+      inner.push(plateYZ(rr(NZ, 212.6, NY0, NY1 + 2.5, 0), [], s > 0 ? NX - 2.5 : -NX, 2.5, { bevel: 0.5 }));
       // Dome für ST 2,9 von hinten + Rippen
       for (const y of [120, 240]) inner.push(along(sleeve(4, 1.2, 7.5, 18), [0, 0, 1], [s * 100, y, 205]));
       for (const x of [70, 88, 108]) inner.push(bx(s * x - 0.6, s * x + 0.6, 95, 265, 205.5, 212.6));
@@ -353,15 +355,64 @@ export function build(ctx) {
     for (const s of [-1, 1]) for (const y of [120, 240]) norm.tappingScrew(asm, { size: 'ST2.9x9.5', at: [s * 100, y, 203.5], dir: [0, 0, 1], step: 114.5, explode: [0, 0, -30] });
 
     // 119 Nischen-Rückwand mit Auslauf-Schlitz, Seitenflanschen, Rippen
-    const rw = plateXY(rr(-NX + 2.5, NX - 2.5, 92, NY1, 2), [rr(-12, 12, 105, 245, 4)], NZ - 2.5, 2.5, { bevel: 0.6 });
-    const rp = [rw];
+    // Schlitz 24 × 138 für die Führungsschiene (front 810, x ±12, y 110…239,5) und die Dampfleitung (oben, y ≈ 245);
+    // Kragen 3,6 tief schließt den Spalt bis zur Schienen-Grundplatte (z 134), oben Bürstendichtung 131
+    const SL = rr(-12, 12, 111, 249, 4);
+    const rw = plateXY(rr(-NX + 2.5, NX - 2.5, NY0, NY1, 2), [SL], NZ - 2.5, 2.5, { bevel: 0.6 });
+    const rp = [rw, plateXY(rr(-13.4, 13.4, 109.6, 250.4, 5.4), [SL], NZ - 0.2, 3.8, { bevel: 0.3, seg: 1 })];
     for (const s of [-1, 1]) {
       rp.push(plateYZ(rr(NZ, NZ + 10, 100, 240, 2), [], s > 0 ? NX - 4 : -NX + 2.5, 1.5, { bevel: 0.3, seg: 1 }));
       for (const x of [30, 45]) rp.push(bx(s * x - 0.6, s * x + 0.6, 95, 250, 122, NZ - 2.4));
     }
     rp.push(bx(-50, 50, 170 - 0.6, 170 + 0.6, 122, NZ - 2.4));
-    P({ number: '119', name: 'Rückwand Brühnische', material: 'ABS', spec: '105 × 160 × 2,5, Schlitz 24 × 140 für Auslaufträger/Leitungen, Rippen', mesh: kit.mergeParts(rp), mat: 'plasticDark', explode: [0, 0, 90], step: 113 });
+    P({ number: '119', name: 'Rückwand Brühnische', material: 'ABS', spec: '105 × 162 × 2,5, Schlitz 24 × 138 mit Kragen 3,6 (dicht zur Führungsschiene 810), Durchlass Dampfleitung mit Bürstendichtung 131, Rippen', mesh: kit.mergeParts(rp), mat: 'plasticDark', explode: [0, 0, 90], step: 113 });
     for (const s of [-1, 1]) for (const y of [120, 220]) norm.tappingScrew(asm, { size: 'ST2.2x4.5', at: [s * (NX - 4), y, NZ + 5], dir: [s, 0, 0], step: 113.5 });
+    // 131 Bürstendichtung im Schlitz oberhalb der Führungsschiene (Durchlass Dampfleitung zwischen den Bürsten)
+    {
+      const brush = [];
+      for (const [x0, x1] of [[-12, 0.2], [4.6, 12]]) {
+        brush.push(bx(x0, x1, 239.8, 249, NZ - 2.6, NZ - 1.2, 0.3));                 // Halteprofil (Alu)
+        for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.9) brush.push(bx(x - 0.2, x + 0.2, 240.2, 248.6, NZ - 1.2, NZ + 1.8, 0.1)); // Borstenreihen
+      }
+      P({ number: '131', name: 'Bürstendichtung Auslaufschlitz', material: 'PA6', spec: 'Borsten PA6 Ø0,15 auf Halteprofil, 2 Segmente 12,2 + 7,4 × 9,2, Durchlass 4,4 für PTFE-Dampfleitung', mesh: kit.mergeParts(brush), mat: 'plasticBlack', explode: [0, 0, 60], step: 113.6 });
+    }
+
+    // 128 Einschubrahmen Schale/Trester: seitliche Rahmenschenkel (z 212,5…215 bündig mit Frontrahmen) von der
+    // Bodenwanne bis zur Frontrahmen-Unterkante, Öffnung 226 × 86 mit Radius R9 oben, Führungskragen nach hinten und
+    // Abdeckleiste hinter der Fuge über der Schalenblende (y 87,5…92, außerhalb der Nische). Öffnung ≥ Blende/Behälter.
+    const RO = 113, RR = 9, RY = 92 - RR;        // Öffnung x ±113, oben R9 (Mittelpunkt x ±104, y 83)
+    const legPts = [[RO, 6], [120, 6, 1.5], [120, 30], [116, 30], [116, 92], [RO - RR, 92]];
+    for (let i = 1; i < 8; i++) { const a = Math.PI / 2 - (i / 8) * (Math.PI / 2); legPts.push([RO - RR + Math.cos(a) * RR, RY + Math.sin(a) * RR]); }
+    legPts.push([RO, RY]);
+    const legR = [plateXY(legPts, [], 212.5, 2.5, { bevel: 0.6 })];
+    legR.push(bx(RO, RO + 1.5, 6, RY, 200, 212.6, 0.4));                  // Führungskragen (seitlich, 1 mm Spiel zur Blende)
+    legR.push(bx(NX + 0.5, RO + 1.5, 87.5, 92, 205.5, 209.5, 0.4));       // Abdeckleiste hinter der Blendenfuge (Blende z 210…214)
+    legR.push(bx(RO + 1.5, 116, 87.5, 92, 205.5, 212.6, 0.4));
+    for (const y of [20, 50, 75]) legR.push(bx(RO + 1.5, 116.2, y - 0.6, y + 0.6, 204, 212.6, 0.3)); // Stützrippen zur Wange
+    const legRG = kit.mergeParts(legR);
+    P({ number: '128', name: 'Einschubrahmen Abtropfschale/Trester', material: 'ABS', spec: '2 Rahmenschenkel 7/3 × 86 × 2,5, Öffnung 226 × 86 R9 (≥ Blende 224 × 84), Führungskragen 12,5 tief, Abdeckleiste 58 × 4,5 je Seite hinter der Blendenfuge, Rippen', mesh: kit.mergeParts([legRG, mirrorX(legRG)]), mat: 'plasticGloss', explode: [0, -20, 130], step: 114.2 });
+
+    // 129 Schachtrückwand (hinter dem Tresterbehälter): schließt den Einschubschacht nach hinten; Höhe folgt den
+    // Nachbarn (links unter Wasser-Dock/Tank bis y 52, Mitte bis y 88, rechts unter Brühgruppen-Halteplatte bis y 57).
+    // 2 Durchbrüche Ø11 mit Tüllen für die Leitungen zur Kontaktleiste (front 834).
+    const SW_Z = -38, CAB = [[-54.2, 30.5], [-22.4, 30.5]];
+    const swOut = [[-113, 13.6, 1], [113, 13.6, 1], [113, 57, 2], [8, 57, 1.5], [8, 90.5], [-56, 90.5], [-56, 52, 1.5], [-113, 52, 2]];
+    const sw = [plateXY(swOut, CAB.map(([x, y]) => circ(x, y, 5.5, 24)), SW_Z, 1.2, { bevel: 0.3, seg: 1 })];
+    for (const x of [-100, -30, 40, 100]) sw.push(bx(x - 6, x + 6, 13.6, 15, SW_Z - 6, SW_Z + 0.2, 0.3)); // Schraublaschen auf Bodenrahmen
+    for (const x of [-95, -75, 50, 90]) sw.push(bx(x - 0.6, x + 0.6, 15, 50, SW_Z - 1.4, SW_Z + 0.2, 0.3)); // Rippen hinten (flach, Leitungen dahinter)
+    P({ number: '129', name: 'Schachtrückwand Schaleneinschub', material: 'ABS', spec: 'Wand 1,2, 226 × 77 (gestuft), 4 Schraublaschen, Rippen, 2 Kabeldurchbrüche Ø11', mesh: kit.mergeParts(sw), mat: 'plasticBlack', explode: [0, 40, -60], step: 108.2 });
+
+    // 132 Schachtdecke links/Mitte + Abschlusswand vor dem Tankschacht: deckt den Einschubschacht oben ab, soweit dort
+    // keine Brühgruppe sitzt (x ≤ 9,5; rechts bildet die Halteplatte/Unterseite der entnehmbaren Brühgruppe die Decke)
+    const ceil = plateXZ([[-113, 11.5, 2], [-57.5, 11.5], [-57.5, SW_Z, 1], [9.5, SW_Z, 1], [9.5, NZ - 2.8, 1], [-NX - 0.5, NZ - 2.8], [-NX - 0.5, 205, 1], [-113, 205, 2]], [], NY0, 1.2, { bevel: 0.3, seg: 1 });
+    const tankWall = plateXY(rr(-113, -57.5, 15.2, NY0, 1), [], 11.5, 1.2, { bevel: 0.3, seg: 1 });
+    const cr = [ceil, tankWall];
+    for (const z of [40, 100, 160]) cr.push(bx(-112, -58, NY0 - 1.4, NY0 + 0.2, z - 0.6, z + 0.6, 0.3)); // Rippen unten (sichtseitig glatt oben)
+    P({ number: '132', name: 'Schachtdecke mit Tankschacht-Abschluss', material: 'ABS', spec: 'Decke 1,2 (L-förmig 122 × 243), Abschlusswand 55,5 × 75 vor dem Wassertank, Rippen, eingehängt in Frontrahmen und Schachtrückwand', mesh: kit.mergeParts(cr), mat: 'plasticBlack', explode: [0, 60, 40], step: 108.6 });
+    for (const x of [-100, -30, 40, 100]) norm.tappingScrew(asm, { size: 'ST2.9x6.5', at: [x, 15, SW_Z - 3], dir: [0, -1, 0], step: 108.3 });
+    const tul = kit.lathe([[2.4, -1.4], [7, -1.4, 0.5], [7, -0.2], [5.5, -0.2], [5.5, 1.4], [7, 1.4], [7, 2.6, 0.5], [2.4, 2.6]], { segments: 24, closed: true });
+    tul.rotateX(Math.PI / 2);
+    P({ number: '130', name: 'Kabeltülle Schachtrückwand (2×)', material: 'TPE', spec: 'Ø14 × 4, Nut für Wand 1,2, Durchlass Ø4,8 (2 Litzen), Shore 60', mesh: kit.instance(tul, CAB.map(([x, y]) => ({ pos: [x, y, SW_Z + 0.6] })), mat.rubber), explode: [0, 0, 25], step: 108.4 });
   }
 
   // ================================================================ 106 Deckel + 110 Clips + Tassenwärmer

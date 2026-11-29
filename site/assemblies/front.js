@@ -18,7 +18,7 @@ const MILK_Z = 185;                      // Schaumauslauf Venturi (milk.js: milk
 const H_DEF = 105, H_MIN = 70, H_MAX = 140;
 const DETENTS = [70, 84, 98, 112, 126, 140];
 const DETENT_Y = 33;                     // Rastkugel im Schlitten (lokal über Düsenspitze)
-const TRAY_PULL = 125;                   // Auszugsweg Schale
+const TRAY_PULL = 265;                   // Auszugsweg Schaleneinschub: Tresterbehälter komplett vor der Gehäusefront (z > 215)
 const RACK_PITCH_X = 14.25, GEAR_R = 5;  // Zahnstange m1, Ritzel z10
 const STREAM_SPLIT_Y = 90;               // Zonengrenze Auslauf / Schale
 
@@ -416,25 +416,35 @@ export function build(ctx) {
   // =====================================================================================
   const trayG = registry.group(asm, { name: 'Schalen-Einschub', pos: [0, 0, 0] });
   const TZ = 135; // Mitte Schale
+  const TRAY_Y0 = 15;     // Unterkante Schale/Trester (über Bodenrahmen y 13,5, frei von Bodenwanne/Füßen)
+  const FLOAT_Y = TRAY_Y0 + 3; // Schwimmer-Ruhelage (auf dem Schalenboden)
   // 811 Abtropfschale PP
-  P({ number: '811', name: 'Abtropfschale', material: 'PP', spec: '220 × 38 × 150, Wand 2,5, Boden 2,5, Auflageabsatz für Rost, Volumen ≈ 0,8 l', mesh: kit.rectLathe(220, 150, 12, [[0, 2], [12, 2, 3], [12, 40, 1.2], [9.5, 40, 0.8], [9.5, 26, 0.5], [8, 25, 0.5], [8, 4.5, 2], [0, 4.5]], { cornerSegments: 8 }).translate(0, 0, TZ), mat: M.trayPP, parent: trayG, explode: [0, -20, 40], step: 820 });
-  // 838 Schalen-Frontblende ABS mit Griffmulde und Zierlinie (Relief)
+  P({ number: '811', name: 'Abtropfschale', material: 'PP', spec: '220 × 25 × 150, Wand 2,5, Boden 2,5, Auflageabsatz für Rost, Volumen ≈ 0,5 l', mesh: kit.rectLathe(220, 150, 12, [[0, TRAY_Y0], [12, TRAY_Y0, 3], [12, 40, 1.2], [9.5, 40, 0.8], [9.5, 26, 0.5], [8, 25, 0.5], [8, TRAY_Y0 + 2.5, 2], [0, TRAY_Y0 + 2.5]], { cornerSegments: 8 }).translate(0, 0, TZ), mat: M.trayPP, parent: trayG, explode: [0, -20, 40], step: 820 });
+  // 838 Schalen-Frontblende (hoch, U-förmig): deckt die untere Front zwischen den Rahmenschenkeln (housing 128) von
+  // y 6 bis 90 (Unterkante Brühnische 90,6) ab; Ausschnitt 110 breit über dem Gitter = Tassenraum der Brühnische.
+  const NIX = 55; // halbe Nischenbreite (housing 118)
   {
-    const sh = kit.polyShape([[-112, 1, 3], [-32, 1, 2], [-27, 8, 3], [27, 8, 3], [32, 1, 2], [112, 1, 3], [112, 42, 3], [-112, 42, 3]]);
+    const sh = kit.polyShape([[-112, 6, 3], [-32, 6, 2], [-27, 13, 3], [27, 13, 3], [32, 6, 2], [112, 6, 3], [112, 90, 8], [NIX, 90, 1], [NIX, 41, 5], [-NIX, 41, 5], [-NIX, 90, 1], [-112, 90, 8]]);
     const front = ext(sh, 4, 210, { bevel: 0.8, curveSegments: 8 });
     const line = kit.roundedBox(170, 1.0, 0.5, 0.2).translate(0, 33, 214.1);
     const clips = [-70, 70].map((x) => kit.roundedBox(10, 4, 3, 0.5).translate(x, 30, 208.6));
-    P({ number: '838', name: 'Schalen-Frontblende', material: 'ABS', spec: '224 × 41 × 4, Hochglanz, Griffmulde 54 × 7, Zierlinie als Relief, 2 Rasthaken', mesh: kit.mergeParts([front, line, ...clips]), mat: 'plasticGloss', parent: trayG, explode: [0, 0, 55], step: 821 });
+    const ribs = [-100, -75, 75, 100].map((x) => kit.roundedBox(1.2, 40, 3, 0.4).translate(x, 64, 208.6));
+    P({ number: '838', name: 'Schalen-Frontblende (hoch)', material: 'PP', spec: '224 × 84 × 4, Hochglanz, Ausschnitt Tassenraum 110 × 49 R5, Griffmulde 54 × 7, Zierlinie als Relief, 2 Rasthaken, 4 Rippen', mesh: kit.mergeParts([front, line, ...clips, ...ribs]), mat: 'plasticGloss', parent: trayG, explode: [0, 0, 55], step: 821 });
+    // 845 Nischen-Unterteil: Wangen + Rückwand setzen die Brühnische (housing 118/119) bis aufs Gitter fort
+    const cheeks = [-1, 1].map((sx) => kit.roundedBox(2.5, 49, 83.5, 0.6).translate(sx * (NIX - 1.25), 65.5, 171.75));
+    const back = kit.roundedBox(2 * NIX, 49, 2.5, 0.6).translate(0, 65.5, 128.75);
+    const feet = [-1, 1].map((sx) => kit.roundedBox(8, 1.2, 8, 0.4).translate(sx * (NIX - 5), 41.6, 133));
+    P({ number: '845', name: 'Nischen-Unterteil Schaleneinschub', material: 'PP', spec: 'Wangen 2,5 × 49 × 83,5 + Rückwand 110 × 49 × 2,5, mit Blende 838 verschweißt, deckt den Raum hinter der Tasse (Trester, Ablauf) ab', mesh: kit.mergeParts([...cheeks, back, ...feet]), mat: M.trayPP, parent: trayG, explode: [0, 25, 70], step: 821.5 });
   }
   // 837 Schwimmer-Führungsrohr + 813 Schwimmer
   const FL = [90, 185];
-  P({ number: '837', name: 'Schwimmer-Führungsrohr', material: 'PP', spec: 'Ø24 / Ø21,6 × 19,5, 4 Durchflussschlitze, eingeklipst', mesh: kit.mergeParts([kit.ring(12, 10.8, 19.5, { segments: 24 }).translate(FL[0], 4.5, FL[1]), ...[0, 90, 180, 270].map((a) => kit.roundedBox(2.4, 6, 2, 0.4).translate(FL[0] + Math.cos(a * DEG) * 12.4, 7.5, FL[1] + Math.sin(a * DEG) * 12.4))]), mat: M.trayPP, parent: trayG, explode: [0, 20, 40], step: 822 });
+  P({ number: '837', name: 'Schwimmer-Führungsrohr', material: 'PP', spec: 'Ø24 / Ø21,6 × 19,5, 4 Durchflussschlitze, eingeklipst', mesh: kit.mergeParts([kit.ring(12, 10.8, 19.5, { segments: 24 }).translate(FL[0], TRAY_Y0 + 2.5, FL[1]), ...[0, 90, 180, 270].map((a) => kit.roundedBox(2.4, 6, 2, 0.4).translate(FL[0] + Math.cos(a * DEG) * 12.4, TRAY_Y0 + 5.5, FL[1] + Math.sin(a * DEG) * 12.4))]), mat: M.trayPP, parent: trayG, explode: [0, 20, 40], step: 822 });
   const float = (() => {
     const body = kit.lathe([[4, 0], [9.6, 0, 1.5], [9.8, 16, 1.5], [4, 16], [4, 14.8], [8.6, 14.8, 0.8], [8.6, 1.2, 0.8], [4, 1.2]], { segments: 32, closed: true });
-    const stem = kit.lathe([[0, 15], [4, 15], [4, 28.5, 1.2], [0, 30]], { segments: 24 });
+    const stem = kit.lathe([[0, 15], [4, 15], [4, 16.2, 0.6], [0, 17]], { segments: 24 }); // Anzeigekappe: ragt bei voller Schale durch das Sichtloch
     const core = kit.cylinder(4, 15, { segments: 20 });
     const mag = kit.cylinder(3, 3, { segments: 16 }).translate(0, 1.4, 0);
-    return P({ number: '813', name: 'Schwimmer Abtropfschale (Füllstandsanzeige)', material: 'PP', spec: 'Ø20 × 30, Hohlkörper Wand 1,2, rote Anzeigekappe Ø8, Magnet Ø6 × 3 NdFeB', mesh: [{ geo: body, mat: 'plasticWhite' }, { geo: core, mat: 'plasticWhite' }, { geo: stem, mat: 'plasticRed' }, { geo: mag, mat: 'chrome' }], pos: [FL[0], 5, FL[1]], parent: trayG, explode: [0, 50, 0], step: 823 });
+    return P({ number: '813', name: 'Schwimmer Abtropfschale (Füllstandsanzeige)', material: 'PP', spec: 'Ø20 × 17, Hohlkörper Wand 1,2, rote Anzeigekappe Ø8, Magnet Ø6 × 3 NdFeB', mesh: [{ geo: body, mat: 'plasticWhite' }, { geo: core, mat: 'plasticWhite' }, { geo: stem, mat: 'plasticRed' }, { geo: mag, mat: 'chrome' }], pos: [FL[0], FLOAT_Y, FL[1]], parent: trayG, explode: [0, 50, 0], step: 823 });
   })();
   // 832 Kontaktstifte + 833 Magnet (Präsenz)
   const PINS = [-64, -44];
@@ -457,13 +467,21 @@ export function build(ctx) {
     P({ number: '812', name: 'Abstellgitter Edelstahl (gestanzt)', material: '1.4301', spec: '214 × 144 × 1,0, Rundloch Ø5 versetzt Teilung 9, Bördelrand 4,5, Sichtloch Schwimmer Ø12', mesh: kit.mergeParts([plate, rim]), mat: 'steelBrushed', parent: trayG, explode: [0, 60, 0], step: 826 });
   }
   // 814 Tresterbehälter (PP rauchgrau) mit Puck-Rutsche, Griffleiste
-  const BX = 50, BZ = 10;
+  // Höhe bis y 58: darüber liegt die Halteplatte der Brühgruppe (y 60, Tresterschacht); hinten z −35,5 vor der Schachtrückwand (housing 129)
+  const BX = 50, BZ = 12, TR_TOP = 58;
   {
-    const body = kit.rectLathe(116, 96, 10, [[0, 4], [10, 4, 3], [10, 82, 1], [11.5, 84, 0.5], [11.5, 86, 0.5], [7.8, 86, 0.5], [7.8, 6.2, 2], [0, 6.2]], { cornerSegments: 8 }).translate(BX, 0, BZ);
-    const chute = kit.roundedBox(64, 2, 34, 0.8).rotateX(-28 * DEG).translate(BX + 10, 70, -18);
-    const lip = kit.roundedBox(4, 16, 40, 1.6).translate(-11.4, 76, BZ);
-    const ribs = [-30, 0, 30].map((z) => kit.roundedBox(1.6, 60, 1.6, 0.5).translate(BX + 58.8, 40, BZ + z));
-    P({ number: '814', name: 'Tresterbehälter', material: 'PP', spec: '116 × 82 × 96, Wand 2,2, PP rauchgrau, Puck-Rutsche 28°, Griffleiste, Kapazität 12 Pucks', mesh: kit.mergeParts([body, chute, lip, ...ribs]), mat: M.smokePP, parent: trayG, explode: [0, 70, -20], step: 828, cap: false });
+    const body = kit.rectLathe(116, 92, 10, [[0, TRAY_Y0], [10, TRAY_Y0, 3], [10, TR_TOP - 4, 1], [11.5, TR_TOP - 2, 0.5], [11.5, TR_TOP, 0.5], [7.8, TR_TOP, 0.5], [7.8, TRAY_Y0 + 2.2, 2], [0, TRAY_Y0 + 2.2]], { cornerSegments: 8 }).translate(BX, 0, BZ);
+    const chute = kit.roundedBox(64, 2, 34, 0.8).rotateX(-28 * DEG).translate(BX + 10, 49, -14);
+    const lip = kit.roundedBox(4, 16, 40, 1.6).translate(-11.4, TR_TOP - 10, BZ);
+    const ribs = [-30, 0, 30].map((z) => kit.roundedBox(1.6, 36, 1.6, 0.5).translate(BX + 58.8, 36, BZ + z));
+    P({ number: '814', name: 'Tresterbehälter', material: 'PP', spec: '116 × 43 × 92, Wand 2,2, PP rauchgrau, Puck-Rutsche 28°, Griffleiste, Kapazität 12 Pucks, liegt im Schaleneinschub und wird mit ihm herausgezogen', mesh: kit.mergeParts([body, chute, lip, ...ribs]), mat: M.smokePP, parent: trayG, explode: [0, 70, -20], step: 828, cap: false });
+  }
+  // 846 Trester-Auflage: Bodenverlängerung der Schale nach hinten, trägt den Tresterbehälter (gemeinsamer Einschub)
+  {
+    const plate = flat(kit.roundedRectShape(121, 98, 6, BX - 0.5, -(BZ + 1)), 1.3, TRAY_Y0 - 1.3, 0, 0, { bevel: 0.3 });
+    const rims = [kit.roundedBox(118, 4, 1, 0.4).translate(BX - 0.5, TRAY_Y0 + 2, -35)];
+    const sides = [-10.2, 109.2].map((x) => kit.roundedBox(1.2, 4, 94, 0.4).translate(x, TRAY_Y0 + 2, BZ + 1));
+    P({ number: '846', name: 'Trester-Auflage (Schalenverlängerung)', material: 'PP', spec: '121 × 98 × 1,3, Randleiste 4 hoch, mit Schale 811 verrastet, trägt Tresterbehälter 814', mesh: kit.mergeParts([plate, ...rims, ...sides]), mat: M.trayPP, parent: trayG, explode: [0, 50, -20], step: 827 });
   }
   // 891 Trester-Pucks (sichtbar nach tresterCount)
   const puckGeo = kit.lathe([[0, 0], [18.8, 0, 1.5], [19.4, 10.5, 2.5], [16.5, 12.3, 3], [0, 12.9]], { segments: 20 });
@@ -471,14 +489,14 @@ export function build(ctx) {
   const puckT = [];
   for (let i = 0; i < 12; i++) {
     const layer = Math.floor(i / 4), k = i % 4;
-    puckT.push({ pos: [BX + (k % 2 ? 22 : -22) + (rnd(i) - 0.5) * 6, 6.4 + layer * 13.4 + rnd(i + 7) * 0.6, BZ + (k < 2 ? -21 : 21) + (rnd(i + 3) - 0.5) * 6], rot: [(rnd(i + 11) - 0.5) * 8, rnd(i + 5) * 360, (rnd(i + 13) - 0.5) * 8] });
+    puckT.push({ pos: [BX + (k % 2 ? 22 : -22) + (rnd(i) - 0.5) * 6, TRAY_Y0 + 2.4 + layer * 13.2 + rnd(i + 7) * 0.6, BZ + (k < 2 ? -20 : 20) + (rnd(i + 3) - 0.5) * 5], rot: [(rnd(i + 11) - 0.5) * 6, rnd(i + 5) * 360, (rnd(i + 13) - 0.5) * 8] });
   }
   const pucks = kit.instance(puckGeo, puckT, mat.coffee);
   pucks.count = 0;
   P({ number: '891', name: 'Trester-Pucks (Visualisierung)', material: 'Kaffee', spec: 'Ø39 × 13, je ≈ 18 g nass', mesh: pucks, parent: trayG, explode: [0, 70, -20], step: 899, mass: 0, pickable: false, meta: { medium: true } });
   // 890 Restwasser in der Schale
   const waterGeo = kit.box(208, 1, 138).translate(0, 0.5, 0);
-  const water = P({ number: '890', name: 'Restwasser Abtropfschale (Visualisierung)', material: 'Wasser', spec: 'Füllstand nach trayLevel', mesh: waterGeo, mat: M.trayWater, pos: [0, 4.6, TZ], parent: trayG, step: 899, mass: 0, pickable: false, cap: false, meta: { medium: true } });
+  const water = P({ number: '890', name: 'Restwasser Abtropfschale (Visualisierung)', material: 'Wasser', spec: 'Füllstand nach trayLevel', mesh: waterGeo, mat: M.trayWater, pos: [0, TRAY_Y0 + 2.6, TZ], parent: trayG, step: 899, mass: 0, pickable: false, cap: false, meta: { medium: true } });
   water.object.scale.y = 0.01;
 
   // 841 Tasse (Porzellan) mit Henkel – steht auf dem Gitter unter dem Auslauf
@@ -486,9 +504,10 @@ export function build(ctx) {
   {
     const prof = [[0, 1.6], [21.5, 1.6, 0.4], [22.5, 0, 0.5], [25.5, 0, 0.5], [27, 2.5, 0.8], [34, 7, 8], [39, 28, 14], [40.2, 48.5, 1.2], [39.4, 50, 0.6], [38.2, 50, 0.6], [37.6, 48.5], [31.4, 6, 2], [0, 6]];
     const body = kit.lathe(prof, { segments: 48 });
+    // Henkel um 40° schräg nach vorn-rechts gedreht (frei von den Nischenwangen 845)
     const hp = [[39.3, 41, 0], [47, 42.5, 0], [53.5, 37, 0], [54.5, 26, 0], [49, 16, 0], [38.2, 13.5, 0]];
     const handle = kit.sweep([[-2.6, -4.2, 2.2], [2.6, -4.2, 2.2], [2.6, 4.2, 2.2], [-2.6, 4.2, 2.2]], kit.curve(hp), { up: [0, 0, 1], segments: 40 });
-    P({ number: '841', name: 'Tasse 180 ml (Porzellan)', material: 'Keramik', spec: 'Ø80 × 50, Wand 2,5–4,5, Standring Ø51, Henkel 16 × 30, glasiert, Nutzvolumen ≈ 170 ml', mesh: kit.mergeParts([body, handle]), mat: M.porcelain, parent: cupG, explode: [0, 90, 0], step: 830 });
+    P({ number: '841', name: 'Tasse 180 ml (Porzellan)', material: 'Keramik', spec: 'Ø80 × 50, Wand 2,5–4,5, Standring Ø51, Henkel 16 × 30, glasiert, Nutzvolumen ≈ 170 ml', mesh: kit.mergeParts([body, handle]).rotateY(-40 * DEG), mat: M.porcelain, parent: cupG, explode: [0, 90, 0], step: 830 });
   }
   // Füllung: Kaffee + Crema/Milchschaum (dynamische Kegelstümpfe)
   const CUP_Y0 = 6.2, CUP_YMAX = 47.5;
@@ -589,7 +608,7 @@ export function build(ctx) {
     const lvl = clamp(num(s.trayLevel, 0), 0, 1);
     water.object.scale.y = Math.max(0.01, lvl * 16);
     water.object.visible = lvl > 0.005;
-    float.object.position.y = lvl * 9;
+    float.object.position.y = FLOAT_Y + lvl * 9;
     // Pucks
     pucks.count = clamp(Math.round(num(s.tresterCount, 0)), 0, 12);
     // Tasse: Kaffee + Crema/Schaum

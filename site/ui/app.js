@@ -870,7 +870,7 @@ function viewPreset(name) {
 
 // ---------------------------------------------------------------- Tresterbehälter (Kaffeesatz) finden / leeren
 const TRESTER_NO = '814';
-const TRAY_PULL_MM = 125; // Auszugsweg des Schaleneinschubs (assemblies/front.js)
+const TRAY_PULL_MM = 265; // Auszugsweg des Schaleneinschubs (assemblies/front.js)
 const tresterJob = { busy: false };
 /** Teil markieren, ohne Datenblatt/Sheet zu wechseln (Wartung bleibt sichtbar) */
 function quietSelect(p) { ui.quiet = true; try { viewer.select(p); } finally { ui.quiet = false; } }
