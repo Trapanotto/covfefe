@@ -6,7 +6,7 @@ import * as norm from '../core/normparts.js';
 import { registry } from '../core/registry.js';
 import { Viewer } from '../core/viewer.js';
 import { createSimulation, RECIPES } from '../sim/physics.js';
-import { mountBom } from './bom.js';
+import { mountBom, aliasText } from './bom.js';
 import { mountDocs } from './docs.js';
 
 /** Ladereihenfolge (fest → deterministische Normteil-Nummern) */
@@ -18,7 +18,8 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (x, d = 1) => (Number.isFinite(x) ? x.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const MOBILE = '(max-width: 760px)';
+/** Mobil-/Tablet-Layout (Tab-Leiste + Bottom-Sheet) unterhalb von 900 px Breite */
+const MOBILE = '(max-width: 899px)';
 const isMobile = () => matchMedia(MOBILE).matches;
 
 // ---------------------------------------------------------------- Icons (inline SVG)
@@ -40,6 +41,10 @@ const P = {
   focus: '<path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3"/><circle cx="8" cy="8" r="2"/>',
   list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.6" cy="4" r=".6"/><circle cx="2.6" cy="8" r=".6"/><circle cx="2.6" cy="12" r=".6"/>',
   power: '<path d="M8 2v5.5"/><path d="M4.6 4.4a5 5 0 1 0 6.8 0"/>',
+  cube: '<path d="M8 1.8l5.5 3v6.4L8 14.2l-5.5-3V4.8z"/><path d="M2.5 4.8L8 7.8l5.5-3M8 7.8v6.4"/>',
+  wrench: '<path d="M10.2 2.2a3.2 3.2 0 0 0-3.6 4.3L2.4 10.7a1.3 1.3 0 0 0 1.9 1.9l4.2-4.2a3.2 3.2 0 0 0 4.3-3.6l-1.9 1.9-1.6-.5-.5-1.6z"/>',
+  chart: '<path d="M2 13.5h12"/><path d="M2.5 11l3-4 3 2.5 4.5-6"/>',
+  arrowLeft: '<path d="M13 8H3M7 4L3 8l4 4"/>',
   // Rezept-Piktogramme
   espresso: '<path d="M4.5 7h6v2.5a3 3 0 0 1-6 0z"/><path d="M10.5 8h1a1.2 1.2 0 0 1 0 2.4h-1.2"/><path d="M3.5 13.5h8"/>',
   lungo: '<path d="M4 4.5h7v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M11 6.5h1.2a1.6 1.6 0 0 1 0 3.2H11"/>',
@@ -125,7 +130,7 @@ function setupPanels() {
   $('#btn-insp').onclick = () => togglePanel('insp-open');
   const mobile = matchMedia(MOBILE);
   if (mobile.matches) app.classList.remove('tree-open', 'insp-open');
-  mobile.addEventListener('change', (e) => { if (e.matches) app.classList.remove('tree-open', 'insp-open'); syncPanelButtons(); updateInsets(); });
+  mobile.addEventListener('change', (e) => { if (e.matches) app.classList.remove('tree-open', 'insp-open'); syncPanelButtons(); applyLayout(); updateInsets(); });
   addEventListener('resize', updateInsets);
   document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
 
@@ -159,10 +164,22 @@ function updateInsets() {
   const mobile = isMobile();
   const left = !mobile && app.classList.contains('tree-open') ? $('#tree').offsetWidth + 10 : 0;
   const right = !mobile && app.classList.contains('insp-open') ? $('#inspector').offsetWidth + 10 : 0;
-  viewer.setInsets({ left, right });
+  // Mobil: oben die Statusanzeige, unten das geöffnete Bottom-Sheet freihalten
+  let top = 0, bottom = 0;
+  if (mobile) {
+    const pl = $('#sim-pill');
+    top = pl ? pl.offsetTop + pl.offsetHeight + 4 : 0;
+    const S = $('#sheet');
+    if (sheet.open && S) bottom = Math.min(S.offsetHeight, $('#stage').clientHeight - top - 80);
+  }
+  const wasHome = isHome();
+  viewer.setInsets({ left, right, top, bottom });
   const st = $('#stage');
   st.style.setProperty('--inset-l', left + 'px');
   st.style.setProperty('--inset-r', right + 'px');
+  st.style.setProperty('--inset-b', bottom + 'px');
+  // Übersicht (Kamera noch in der Grundstellung) im freien Bereich neu rahmen
+  if (mobile && wasHome && viewer.modelBox) fitHome(true);
 }
 let activeTab = 'controls';
 function setTab(t) {
@@ -172,7 +189,7 @@ function setTab(t) {
   $('#docs-tab').hidden = t !== 'docs';
 }
 /** Bedienpanel zeigen (z. B. Klick auf die Statusanzeige) */
-function showControls() { setTab('controls'); togglePanel('insp-open', true); }
+function showControls() { if (isMobile()) { openSheet('coffee'); return; } setTab('controls'); togglePanel('insp-open', true); }
 
 // ---------------------------------------------------------------- Baum
 const treeState = { open: new Set(), rows: new Map() };
@@ -195,20 +212,18 @@ function buildTree() {
     row.appendChild(eye);
     row.onclick = () => { box.classList.toggle('open'); box.classList.contains('open') ? treeState.open.add(a.id) : treeState.open.delete(a.id); };
     row.ondblclick = () => viewer.focus(a);
-    row.onmouseenter = () => viewer.highlight(a.parts);
-    row.onmouseleave = () => viewer.highlight([]);
+    hoverHighlight(row, a.parts);
     const list = el('div', 'asm-parts');
     const sorted = [...groups.values()].sort((x, y) => (x[0].norm ? 1 : 0) - (y[0].norm ? 1 : 0) || x[0].number.localeCompare(y[0].number, 'de', { numeric: true }));
     for (const g of sorted) {
       const p0 = g[0];
       const r = el('div', 'prow' + (p0.norm ? ' norm' : ''), `<span class="num">${esc(p0.number)}</span><span class="name">${esc(p0.name)}</span>${g.length > 1 ? `<span class="qty">×${g.length}</span>` : ''}`);
       r.title = p0.name + (p0.spec ? ' — ' + p0.spec : '');
-      r.dataset.search = (p0.number + ' ' + p0.name + ' ' + p0.material + ' ' + p0.spec).toLowerCase();
+      r.dataset.search = (p0.number + ' ' + p0.name + ' ' + p0.material + ' ' + p0.spec + ' ' + aliasText(p0.name, p0.spec)).toLowerCase();
       let cyc = 0;
       r.onclick = () => { const p = g.includes(viewer.selected) ? g[(g.indexOf(viewer.selected) + 1) % g.length] : g[cyc++ % g.length]; viewer.select(p); };
       r.ondblclick = () => viewer.focus(viewer.selected || p0);
-      r.onmouseenter = () => viewer.highlight(g);
-      r.onmouseleave = () => viewer.highlight([]);
+      hoverHighlight(r, g);
       for (const p of g) treeState.rows.set(p.id, r);
       list.appendChild(r);
     }
@@ -217,6 +232,11 @@ function buildTree() {
   }
   const n = registry.parts.length, pos = registry.bom().length;
   $('#tree-foot').textContent = `${registry.assemblies.length} Baugruppen · ${pos} Positionen · ${n} Teile · ${nf(registry.totalMass() / 1000, 2)} kg`;
+}
+/** Hervorheben nur mit echter Maus (Touch würde die Hervorhebung „kleben“ lassen) */
+function hoverHighlight(node, parts) {
+  node.onpointerenter = (e) => { if (e.pointerType === 'mouse') viewer.highlight(parts); };
+  node.onpointerleave = (e) => { if (e.pointerType === 'mouse') viewer.highlight([]); };
 }
 function filterTree(q) {
   q = q.trim().toLowerCase();
@@ -330,7 +350,9 @@ function setupToolbar() {
   });
 
   $('#v-reset').innerHTML = icon('reset'); $('#v-all').innerHTML = icon('all');
-  $('#v-reset').onclick = () => viewer.resetView();
+  $('#v-reset').onclick = () => resetCamera();
+  $('#v-trester').onclick = () => showTrester();
+  document.querySelectorAll('[data-preset]').forEach((b) => { b.onclick = () => viewPreset(b.dataset.preset); });
   $('#v-iso-part').onclick = () => toggleIso('part');
   $('#v-iso-asm').onclick = () => toggleIso('assembly');
   $('#v-ghost').onclick = () => viewer.setGhost(!viewer.iso.ghost);
@@ -357,17 +379,18 @@ function setupKeys() {
   addEventListener('keydown', (e) => {
     if (e.target.matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if (k === 'escape' && sheet.open) { closeSheet(); return; }
     if (k === 'escape') { if (viewer.iso.mode) viewer.isolate(null); else if (viewer.selected) viewer.select(null); else resetAll(); }
     else if (k === 'f' && viewer.selected) viewer.focus(viewer.selected);
     else if (k === 'i') toggleIso('part');
     else if (k === 'b') toggleIso('assembly');
     else if (k === 'g') viewer.setGhost(!viewer.iso.ghost);
     else if (k === 'h' && viewer.selected) hidePart(viewer.selected);
-    else if (k === '1') viewer.viewPreset('front');
-    else if (k === '3') viewer.viewPreset('right');
-    else if (k === '7') viewer.viewPreset('top');
-    else if (k === '9') viewer.viewPreset('back');
-    else if (k === '0') viewer.resetView();
+    else if (k === '1') viewPreset('front');
+    else if (k === '3') viewPreset('right');
+    else if (k === '7') viewPreset('top');
+    else if (k === '9') viewPreset('back');
+    else if (k === '0') resetCamera();
     else if (k === ' ' && viewer.montage.active) { e.preventDefault(); viewer.montage.playing ? viewer.montagePause() : viewer.montagePlay(); }
     else return;
   });
@@ -435,7 +458,7 @@ function buildControls() {
       </div>
     </section>
 
-    <section class="cs">
+    <section class="cs" id="c-sec-recipe">
       <h3>Rezept</h3>
       <div class="tiles" id="c-tiles" role="radiogroup" aria-label="Rezept wählen">
         ${RECIPE_ORDER.map((id) => `<button class="tile" role="radio" data-r="${id}" aria-checked="false">${icon(id)}<b>${esc(RECIPES[id].name)}</b><small data-sub="${id}"></small></button>`).join('')}
@@ -443,7 +466,7 @@ function buildControls() {
       <button class="start" id="c-start"><span class="st-ic">${icon('play')}</span><span id="c-start-lbl">Start</span></button>
     </section>
 
-    <section class="cs">
+    <section class="cs" id="c-sec-params">
       <h3>Parameter <button class="link" id="c-defaults" title="Werte des Rezepts zurücksetzen">Standard</button></h3>
       <div class="params" id="c-params">
         ${Object.entries(PARAM_DEF).map(([k, p]) => `
@@ -455,7 +478,7 @@ function buildControls() {
       </div>
     </section>
 
-    <section class="cs">
+    <section class="cs" id="c-sec-maint">
       <h3>Wartung</h3>
       <div class="levels" id="c-levels">
         ${[
@@ -463,8 +486,8 @@ function buildControls() {
           ['tray', 'Abtropfschale', 'Leeren'], ['trester', 'Tresterbehälter', 'Leeren'],
         ].map(([k, n, a]) => `
           <div class="lvl" data-l="${k}">
-            <span class="ln">${n}</span><span class="lv" data-v></span>
-            <button class="tbtn sm" data-act="${k}">${a}</button>
+            <span class="ln">${n}${k === 'trester' ? '<small>Kaffeesatz, hinter der Schale</small>' : ''}</span><span class="lv" data-v></span>
+            <span class="lacts">${k === 'trester' ? '<button class="tbtn sm" data-show="trester" title="Schale herausziehen und Tresterbehälter zeigen">Zeigen</button>' : ''}<button class="tbtn sm" data-act="${k}">${a}</button></span>
             <span class="lb"><i></i></span>
           </div>`).join('')}
       </div>
@@ -481,7 +504,7 @@ function buildControls() {
   E.power = $('#c-power'); E.start = $('#c-start'); E.startLbl = $('#c-start-lbl'); E.startIc = E.start.querySelector('.st-ic');
   E.tiles = [...body.querySelectorAll('.tile')];
   E.params = Object.fromEntries([...body.querySelectorAll('.param')].map((l) => [l.dataset.p, { row: l, input: l.querySelector('input'), out: l.querySelector('output') }]));
-  E.levels = Object.fromEntries([...body.querySelectorAll('.lvl')].map((l) => [l.dataset.l, { row: l, v: l.querySelector('[data-v]'), bar: l.querySelector('.lb i'), btn: l.querySelector('button') }]));
+  E.levels = Object.fromEntries([...body.querySelectorAll('.lvl')].map((l) => [l.dataset.l, { row: l, v: l.querySelector('[data-v]'), bar: l.querySelector('.lb i'), btn: l.querySelector('[data-act]'), show: l.querySelector('[data-show]') }]));
   E.toggles = Object.fromEntries([...body.querySelectorAll('[data-tog]')].map((b) => [b.dataset.tog, b]));
 
   E.power.onclick = () => sim.setPower(!state.powered);
@@ -510,7 +533,8 @@ function buildControls() {
   E.levels.beans.btn.onclick = () => M.refillBeans();
   E.levels.milk.btn.onclick = () => M.refillMilk();
   E.levels.tray.btn.onclick = () => M.emptyTray();
-  E.levels.trester.btn.onclick = () => M.emptyTrester();
+  E.levels.trester.btn.onclick = () => emptyTrester();
+  E.levels.trester.show.onclick = () => (state.trayInserted ? showTrester() : M.setTray(true));
   E.toggles.door.onclick = () => M.setDoor(!state.doorOpen);
   E.toggles.tray.onclick = () => M.setTray(!state.trayInserted);
   E.toggles.group.onclick = () => M.setGroup(!state.groupInserted);
@@ -616,9 +640,10 @@ function updateControls(force) {
   // Füllstände
   const lv = {
     tank: [s.tankLevel, `${nf(s.tankMl, 0)} ml`], beans: [s.beanLevel, `${nf(s.beansG, 0)} g`], milk: [s.milkLevel, `${nf(s.milkMl, 0)} ml`],
-    tray: [s.trayLevel, `${nf(s.trayMl, 0)} ml`], trester: [s.tresterCount / 12, `${s.tresterCount} / 12`],
+    tray: [s.trayLevel, `${nf(s.trayMl, 0)} ml`], trester: [s.tresterCount / 12, `${s.tresterCount} / 12 Pucks`],
   };
   const fault = s.phase === 'Fehler' ? s.message : '';
+  let warnAny = false;
   for (const [k, [f, txt]] of Object.entries(lv)) {
     const L = E.levels[k];
     setText('lv' + k, L.v, txt);
@@ -627,7 +652,22 @@ function updateControls(force) {
     const full = k === 'tray' || k === 'trester' ? f > 0.8 : f < 0.15;
     L.row.classList.toggle('warn', full);
     L.btn.classList.toggle('primary', FAULT_TARGET[fault] === k);
+    warnAny ||= full || FAULT_TARGET[fault] === k;
   }
+  // Trester-Aktionen: nicht während eines Bezugs (Schale ziehen = Not-Halt) und nicht doppelt
+  const tb = `${!!s.active}|${tresterJob.busy}|${s.trayInserted}`;
+  if (force || ui.last.tb !== tb) {
+    ui.last.tb = tb;
+    const off = !!s.active || tresterJob.busy;
+    E.levels.trester.btn.disabled = E.levels.trester.show.disabled = off;
+    // Schale draußen: „Zeigen“ wird zu „Einschieben“
+    E.levels.trester.show.textContent = s.trayInserted || tresterJob.busy ? 'Zeigen' : 'Einschieben';
+    E.levels.trester.show.title = s.trayInserted ? 'Schale herausziehen und Tresterbehälter zeigen' : 'Schaleneinschub wieder einschieben';
+    const vt = $('#v-trester'); if (vt) vt.disabled = off;
+  }
+  if (FAULT_TOGGLE[fault]) warnAny = true;
+  const badge = document.querySelector('#tabbar .tb-badge');
+  if (badge && badge.hidden === warnAny) badge.hidden = !warnAny;
   const tg = `${s.doorOpen}|${s.trayInserted}|${s.groupInserted}|${fault}|${s.active}`;
   if (force || ui.last.tg !== tg) {
     ui.last.tg = tg;
@@ -640,7 +680,7 @@ function updateControls(force) {
   }
   // Statusanzeige im 3D-Bild
   setText('pph', pill.ph, s.phase || '');
-  setText('pmsg', pill.msg, s.message && s.message !== s.phase ? s.message : '');
+  setText('pmsg', pill.msg, s.message && s.message !== s.phase ? s.message : (s.phase === 'Bereit' && isMobile() ? 'Tippen: Kaffee wählen' : ''));
 }
 
 // ---------------------------------------------------------------- Statusanzeige über der 3D-Ansicht
@@ -711,9 +751,10 @@ function drawChart() {
   T.dirty = false;
   g.setTransform(T.dpr, 0, 0, T.dpr, 0, 0);
   g.clearRect(0, 0, W, H);
-  const padL = 30, padR = 34, padT = 6, padB = 16;
+  const fs = isMobile() ? 12 : 10; // mobil: Achsbeschriftung ≥ 12 px
+  const padL = fs * 3, padR = fs * 3.4, padT = 6 + (fs - 10) / 2, padB = fs + 6;
   const cw = W - padL - padR, ch = H - padT - padB;
-  g.font = '10px ui-monospace, Consolas, monospace';
+  g.font = `${fs}px ui-monospace, Consolas, monospace`;
   g.lineWidth = 1;
   // Raster: 4 Teilungen
   g.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -775,6 +816,235 @@ function updateTelemetry() {
   if (T.led.steamHeater) T.led.steamHeater.style.setProperty('--duty', (0.35 + 0.65 * (s.steamDuty || 0)).toFixed(2));
 }
 
+// ---------------------------------------------------------------- Kamera: Rahmen im sichtbaren Bereich
+const HOME_DIR = [0.62, 0.42, 0.78];
+const PRESET_DIR = { front: [0, 0.05, 1], back: [0, 0.05, -1], left: [-1, 0.05, 0], right: [1, 0.05, 0], top: [0, 1, 0.001], iso: HOME_DIR };
+const cam = { home: null, homeDir: HOME_DIR }; // zuletzt angefahrene Übersichtsstellung (Kameraposition, Welt)
+/**
+ * Box so rahmen, dass alle 8 Ecken in den freien Bildbereich passen (Insets links/rechts/oben/unten).
+ * Rechnet den nötigen Abstand eckengenau (enger als die Hüllkugel → auf schmalen Hochkant-Bildschirmen
+ * deutlich größere Maschine) und übergibt ihn als margin an viewer.focus (Kugel-Rahmung).
+ * @returns {THREE.Vector3|undefined} Ziel-Kameraposition
+ */
+function fitBox(box, dir, { margin = 1.04, animate = true } = {}) {
+  if (!box || box.isEmpty()) return undefined;
+  const c3 = viewer.camera, W = viewer._w || innerWidth, H = viewer._h || innerHeight, I = viewer.insets;
+  const visW = Math.max(1, W - (I.left || 0) - (I.right || 0)), visH = Math.max(1, H - (I.top || 0) - (I.bottom || 0));
+  const tv0 = Math.tan((c3.fov * Math.PI) / 360);
+  const tv = tv0 * (visH / H), th = tv0 * (visW / H);
+  const d = new THREE.Vector3(...dir).normalize();
+  const up0 = Math.abs(d.y) > 0.99 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(up0, d).normalize(), up = new THREE.Vector3().crossVectors(d, right);
+  const c = box.getCenter(new THREE.Vector3()), o = new THREE.Vector3();
+  let D = 0;
+  for (let i = 0; i < 8; i++) {
+    o.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(c);
+    const z = o.dot(d);
+    D = Math.max(D, z + Math.abs(o.dot(right)) / th, z + Math.abs(o.dot(up)) / tv);
+  }
+  D *= margin;
+  // viewer.focus: dist = r / sin(fov/2) · margin, fov = min(vertikal, horizontal) – Insets oben/unten kennt es nicht
+  const r = box.getBoundingSphere(new THREE.Sphere()).radius;
+  const vf = (c3.fov * Math.PI) / 180, hf = 2 * Math.atan(tv0 * (visW / H));
+  const k = (D * Math.sin(Math.min(vf, hf) / 2)) / Math.max(1e-6, r);
+  viewer.focus(box, { dir: d.toArray(), margin: k, animate });
+  return c.clone().addScaledVector(d, D);
+}
+/** Übersicht: mobil eckengenau im freien Bereich, Desktop wie bisher */
+function fitHome(animate = true) {
+  if (!isMobile()) { cam.home = null; viewer.resetView(animate); return; }
+  cam.home = fitBox(viewer.modelBox, cam.homeDir, { margin: 1.03, animate }) || null;
+}
+/** Kamera steht (oder fährt gerade) in der zuletzt gerahmten Übersicht */
+function isHome() {
+  if (!cam.home) return false;
+  const p = viewer._camAnim ? viewer._camAnim.p1 : viewer.camera.position;
+  return p.distanceTo(cam.home) < 1e-3;
+}
+function resetCamera() { cam.homeDir = HOME_DIR; fitHome(true); }
+function viewPreset(name) {
+  if (!isMobile()) { viewer.viewPreset(name); return; }
+  cam.homeDir = PRESET_DIR[name] || HOME_DIR;
+  fitHome(true);
+}
+
+// ---------------------------------------------------------------- Tresterbehälter (Kaffeesatz) finden / leeren
+const TRESTER_NO = '814';
+const TRAY_PULL_MM = 125; // Auszugsweg des Schaleneinschubs (assemblies/front.js)
+const tresterJob = { busy: false };
+/** Teil markieren, ohne Datenblatt/Sheet zu wechseln (Wartung bleibt sichtbar) */
+function quietSelect(p) { ui.quiet = true; try { viewer.select(p); } finally { ui.quiet = false; } }
+function tresterPart() { return registry.parts.find((p) => p.number === TRESTER_NO) || null; }
+/** Box des Behälters – bei noch eingeschobener Schale schon um den Auszugsweg nach vorne versetzt */
+function tresterBox(p, pulling) {
+  const box = new THREE.Box3();
+  p.node.updateWorldMatrix(true, true);
+  p.node.traverseVisible((m) => {
+    if (!m.isMesh || m.userData.isCap) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
+  });
+  if (box.isEmpty()) box.setFromObject(p.node);
+  if (pulling) box.translate(new THREE.Vector3(0, 0, TRAY_PULL_MM * 0.001));
+  return box;
+}
+/** Kamera schräg von vorne oben auf den Behälter, mit etwas Umfeld (Schale, Front) */
+function frameTrester(p, pulling) { fitBox(tresterBox(p, pulling), [0.55, 0.5, 1], { margin: isMobile() ? 2.1 : 2.8, animate: true }); }
+/** „Zeigen“: Schaleneinschub herausziehen, Kamera auf den Tresterbehälter, markieren */
+function showTrester() {
+  const p = tresterPart();
+  if (!p || state.active || tresterJob.busy) return false;
+  const pulling = !!state.trayInserted;
+  sim.maintenance.setTray(false);
+  if (viewer.iso.mode) viewer.isolate(null);
+  if (!p.node.visible || !p.asm.visible) resetAll();
+  quietSelect(p);
+  frameTrester(p, pulling);
+  updateControls(true);
+  return true;
+}
+/** „Leeren“: herausziehen, Trester leeren, nach ~1,5 s wieder einschieben (falls er vorher drin war) */
+function emptyTrester() {
+  if (state.active || tresterJob.busy) return;
+  const p = tresterPart();
+  if (!p) { sim.maintenance.emptyTrester(); return; }
+  const wasIn = !!state.trayInserted;
+  tresterJob.busy = true;
+  sim.maintenance.setTray(false);
+  if (viewer.iso.mode) viewer.isolate(null);
+  quietSelect(p);
+  frameTrester(p, wasIn);
+  setTimeout(() => sim.maintenance.emptyTrester(), wasIn ? 800 : 250);
+  setTimeout(() => {
+    if (wasIn && !state.active) sim.maintenance.setTray(true);
+    tresterJob.busy = false;
+    updateControls(true);
+  }, wasIn ? 2300 : 1750);
+  updateControls(true);
+}
+
+// ---------------------------------------------------------------- Mobil: Tab-Leiste + Bottom-Sheet
+const SHEET_TITLE = { coffee: 'Kaffee', view: 'Ansicht', parts: 'Teile', docs: 'Datenblatt', maint: 'Wartung', data: 'Telemetrie' };
+const sheet = { open: null, moved: [], layout: null, drag: null, lastDrag: 0 };
+const pane = (n) => document.querySelector(`.sheet-pane[data-pane="${n}"]`);
+/** Knoten ins Sheet umhängen; ein Kommentar merkt sich die Desktop-Position */
+function moveTo(node, target) {
+  if (!node || !target) return;
+  if (!node._bwMark) { node._bwMark = document.createComment('bw:' + (node.id || node.className)); node.parentNode.insertBefore(node._bwMark, node); sheet.moved.push(node); }
+  target.appendChild(node);
+}
+function restoreAll() { for (const n of sheet.moved) n._bwMark.parentNode.insertBefore(n, n._bwMark); }
+
+function setupSheet() {
+  document.querySelectorAll('#tabbar .tb').forEach((b) => {
+    const ic = b.querySelector('.tb-ic');
+    ic.innerHTML = icon(ic.dataset.ic);
+    b.onclick = () => {
+      const n = b.dataset.sheet;
+      const cur = sheet.open === 'docs' ? 'parts' : sheet.open;
+      if (cur === n) closeSheet(); else openSheet(n);
+    };
+  });
+  $('#sheet-close').innerHTML = icon('close');
+  $('#sheet-back').innerHTML = icon('arrowLeft');
+  $('#sheet-close').onclick = closeSheet;
+  $('#sheet-back').onclick = () => openSheet('parts');
+  $('#sheet-handle').onclick = () => { if (performance.now() - sheet.lastDrag > 300) closeSheet(); };
+  // Ziehen am Griff/Kopf: nach unten wischen schließt, sonst federt das Sheet zurück
+  const grip = $('#sheet-grip'), S = $('#sheet');
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('#sheet-close, #sheet-back')) return;
+    sheet.drag = { y: e.clientY, t: performance.now(), dy: 0, id: e.pointerId, handle: !!e.target.closest('#sheet-handle') };
+    try { grip.setPointerCapture(e.pointerId); } catch { /* ohne Capture weiter */ }
+  });
+  grip.addEventListener('pointermove', (e) => {
+    const D = sheet.drag; if (!D || e.pointerId !== D.id) return;
+    const dy = e.clientY - D.y;
+    D.dy = dy > 0 ? dy : dy * 0.15;
+    if (Math.abs(D.dy) > 4) { S.classList.add('dragging'); S.style.transform = `translateY(${D.dy}px)`; }
+  });
+  const end = (e) => {
+    const D = sheet.drag; if (!D || e.pointerId !== D.id) return;
+    sheet.drag = null;
+    S.classList.remove('dragging'); S.style.transform = '';
+    const v = D.dy / Math.max(1, performance.now() - D.t);
+    sheet.lastDrag = performance.now(); // folgender click (Tastatur ausgenommen) wird ignoriert
+    if (Math.abs(D.dy) <= 4) { if (D.handle && e.type === 'pointerup') closeSheet(); return; } // Tipp auf den Griff
+    if (D.dy > Math.min(110, S.offsetHeight * 0.3) || (D.dy > 30 && v > 0.5)) closeSheet();
+  };
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  new ResizeObserver(() => { if (sheet.open) scheduleInsets(); }).observe(S);
+}
+let insetsRaf = 0;
+function scheduleInsets() { cancelAnimationFrame(insetsRaf); insetsRaf = requestAnimationFrame(() => updateInsets()); }
+
+function openSheet(name) {
+  if (!isMobile()) return;
+  const S = $('#sheet'), changed = sheet.open !== name;
+  sheet.open = name;
+  document.querySelectorAll('.sheet-pane').forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  const sel = viewer.selected;
+  $('#sheet-title').textContent = name === 'docs' && sel ? `${sel.number} · ${sel.name}` : SHEET_TITLE[name];
+  $('#sheet-back').hidden = name !== 'docs';
+  $('#sheet-foot').hidden = name !== 'coffee';
+  S.dataset.pane = name;
+  const tab = name === 'docs' ? 'parts' : name;
+  document.querySelectorAll('#tabbar .tb').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sheet === tab)));
+  if (changed) $('#sheet-body').scrollTop = 0;
+  S.classList.add('open');
+  S.setAttribute('aria-hidden', 'false');
+  if (name === 'data') { telemetry.dirty = true; updateTelemetry(); requestAnimationFrame(sizeChart); }
+  if (name === 'parts' && sel) requestAnimationFrame(() => markTreeSelection(sel));
+  scheduleInsets();
+}
+function closeSheet() {
+  if (!sheet.open) return;
+  sheet.open = null;
+  const S = $('#sheet');
+  S.classList.remove('open');
+  S.setAttribute('aria-hidden', 'true');
+  document.querySelectorAll('#tabbar .tb').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  scheduleInsets();
+}
+/** Desktop ↔ Mobil: Bedienelemente zwischen Panels/Leisten und Sheet umhängen (eine Instanz, gleiche Handler) */
+function applyLayout() {
+  const m = isMobile();
+  if (sheet.layout === m) return;
+  sheet.layout = m;
+  app.classList.toggle('mobile', m);
+  if (m) {
+    moveTo($('#c-sec-recipe'), pane('coffee'));
+    moveTo($('#c-status'), pane('coffee'));
+    moveTo($('#c-sec-params'), pane('coffee'));
+    moveTo($('#c-start'), $('#sheet-foot'));
+    moveTo($('#c-sec-maint'), pane('maint'));
+    let tools = pane('parts').querySelector('.parts-tools');
+    if (!tools) {
+      tools = el('div', 'parts-tools');
+      pane('parts').appendChild(tools);
+      const b = el('button', 'tbtn', `${icon('list')}Stückliste`);
+      b.id = 'm-bom';
+      b.onclick = () => bw.ui.bom && bw.ui.bom.open();
+      tools.appendChild(b);
+    }
+    moveTo($('#tree .search'), tools);
+    tools.appendChild(tools.querySelector('#m-bom'));
+    moveTo($('#tree-body'), pane('parts'));
+    moveTo($('#tree-foot'), pane('parts'));
+    moveTo($('#docs-tab'), pane('docs'));
+    $('#docs-tab').hidden = false;
+    document.querySelectorAll('#toolbar .tgroup').forEach((g) => moveTo(g, pane('view')));
+    moveTo($('#telemetry-body'), pane('data'));
+  } else {
+    closeSheet();
+    restoreAll();
+    setTab(activeTab);
+  }
+  telemetry.dirty = true;
+}
+const telemetryVisible = () => (isMobile() ? sheet.open === 'data' : !$('#telemetry').classList.contains('collapsed'));
+
 // ---------------------------------------------------------------- Start
 async function main() {
   setupPanels();
@@ -782,12 +1052,15 @@ async function main() {
   setupKeys();
   buildControls();
   buildTelemetry();
+  setupSheet();
+  applyLayout();
   $('#tree-search').oninput = (e) => filterTree(e.target.value);
   await loadAll();
   viewer.setModel(registry);
   buildTree();
   docs = mountDocs({ registry, viewer, container: $('#docs-host') });
-  const bom = mountBom({ registry, viewer });
+  const bom = mountBom({ registry, viewer, onShow: (r) => (r.number === TRESTER_NO ? showTrester() : false) });
+  bw.ui.bom = bom;
   $('#btn-bom').onclick = () => bom.open();
   bom.refresh();
   renderInspector(null);
@@ -795,9 +1068,13 @@ async function main() {
     renderInspector(p);
     markTreeSelection(p);
     $('#v-iso-part').disabled = $('#v-iso-asm').disabled = !p;
-    if (p) {
+    if (ui.quiet) return; // programmatische Markierung (z. B. Trester zeigen): Ansicht nicht wechseln
+    if (isMobile()) {
+      if (p) openSheet('docs');
+      else if (sheet.open === 'docs') closeSheet();
+    } else if (p) {
       setTab('docs');
-      if (!app.classList.contains('insp-open') && !isMobile()) togglePanel('insp-open', true);
+      if (!app.classList.contains('insp-open')) togglePanel('insp-open', true);
     }
   });
   viewer.on('stats', (s) => {
@@ -819,16 +1096,16 @@ async function main() {
     sampleTelemetry();
     uiAcc += frameDt; telAcc += frameDt;
     if (uiAcc >= 0.1) { uiAcc = 0; updateControls(); }
-    if (!$('#telemetry').classList.contains('collapsed')) {
+    if (telemetryVisible()) {
       if (telAcc >= 0.1) { telAcc = 0; updateTelemetry(); }
       if (telemetry.dirty) drawChart();
     }
   });
   $('#empty').hidden = registry.parts.length > 0;
   updateInsets();
-  viewer.resetView(false);
+  fitHome(false);
   $('#loading').classList.add('done');
   setTimeout(() => $('#loading').remove(), 500);
-  bw.ui = { ...bw.ui, telemetryBody: $('#telemetry-body'), controlsBody: $('#controls-body'), renderInspector, buildTree, bom, docs, setTab, showControls };
+  bw.ui = { ...bw.ui, telemetryBody: $('#telemetry-body'), controlsBody: $('#controls-body'), renderInspector, buildTree, bom, docs, setTab, showControls, openSheet, closeSheet, showTrester, emptyTrester, fitHome };
 }
 main();

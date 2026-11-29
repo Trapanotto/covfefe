@@ -35,6 +35,23 @@ const SORT_KEY = {
   mass: (r) => r.massEach,
 };
 
+/**
+ * Suchbegriffe, unter denen Nutzer Teile suchen, die anders benannt sind (nur Suche, Baugruppen bleiben unverändert).
+ * [Muster auf Benennung/Spezifikation, zusätzliche Begriffe]
+ */
+export const ALIASES = [
+  [/trester/i, 'kaffeesatz satz satzbehälter kaffeesatzbehälter puck pucks abfallbehälter'],
+  [/abtropfschale|tropfschale/i, 'auffangschale tropfwasser restwasser'],
+  [/wassertank/i, 'wasserbehälter tank'],
+  [/bohnenbehälter/i, 'bohnen kaffeebohnen'],
+  [/brühgruppe|brühkammer/i, 'brüheinheit'],
+];
+/** Zusätzliche Suchbegriffe für Benennung/Spezifikation (leer, wenn keine) */
+export function aliasText(...fields) {
+  const t = fields.filter(Boolean).join(' ');
+  return ALIASES.filter(([re]) => re.test(t)).map(([, a]) => a).join(' ');
+}
+
 const asmNum = (a) => { const n = parseFloat(a && a.number); return Number.isFinite(n) ? n : 1e9; };
 const dimsText = (d) => (d[0] || d[1] || d[2]) ? `${nf(d[0])} × ${nf(d[1])} × ${nf(d[2])}` : '–';
 
@@ -56,16 +73,17 @@ function collect(registry) {
       dimVol: dims[0] * dims[1] * dims[2],
       massEach,
       massSum,
-      hay: [r.number, r.name, r.material, r.spec, r.norm, r.assemblyName].filter(Boolean).join(' ').toLowerCase(),
+      hay: [r.number, r.name, r.material, r.spec, r.norm, r.assemblyName, aliasText(r.name, r.spec)].filter(Boolean).join(' ').toLowerCase(),
     };
   });
   return { asms, rows };
 }
 
 /**
+ * onShow(row) → true, wenn die App das „Zeigen“ selbst übernimmt (z. B. Tresterbehälter: Schale herausziehen).
  * @returns {{ open(): void, close(): void, refresh(): void }}
  */
-export function mountBom({ registry, viewer, container } = {}) {
+export function mountBom({ registry, viewer, container, onShow } = {}) {
   if (!registry) throw new Error('mountBom: registry fehlt');
   const host = container || document.body;
   const uid = 'bom' + Math.random().toString(36).slice(2, 8);
@@ -87,7 +105,7 @@ export function mountBom({ registry, viewer, container } = {}) {
         <button type="button" class="icon-btn" data-act="close" aria-label="Schließen" title="Schließen (Esc)">${ICON.close}</button>
       </header>
       <div class="bom-tools">
-        <label class="bom-search"><input type="search" placeholder="Suchen: Nr., Name, Werkstoff …" aria-label="Stückliste durchsuchen"></label>
+        <label class="bom-search"><input type="search" placeholder="Suchen: Nr., Name, Werkstoff, z. B. Kaffeesatz" aria-label="Stückliste durchsuchen"></label>
         <select class="bom-asm" aria-label="Nach Baugruppe filtern"></select>
         <button type="button" class="tbtn" data-act="csv" title="Angezeigte Zeilen als CSV (Semikolon, UTF-8 mit BOM)">${ICON.csv}CSV</button>
       </div>
@@ -216,6 +234,9 @@ export function mountBom({ registry, viewer, container } = {}) {
 
   function showRow(r) {
     if (!viewer || !r || !r.parts.length) return;
+    // schmale Bildschirme: Dialog deckt alles ab → schließen, damit das Teil im Modell sichtbar wird
+    if (matchMedia('(max-width: 899px)').matches) close();
+    if (typeof onShow === 'function' && onShow(r)) return;
     const parts = r.parts;
     const i = parts.indexOf(viewer.selected);
     viewer.select(parts[(i + 1) % parts.length], { focus: true });

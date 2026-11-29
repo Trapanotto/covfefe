@@ -48,6 +48,26 @@
       <div id="sim-pill" class="sim-pill" aria-live="polite"><span class="dot"></span><span class="ph"></span><span class="msg"></span><span class="bar"><i></i></span></div>
 
       <div id="montage-banner" class="banner" hidden></div>
+
+      <section id="sheet" class="sheet" aria-label="Bedienfeld" aria-hidden="true">
+        <div class="sheet-grip" id="sheet-grip">
+          <button class="grip-bar" id="sheet-handle" aria-label="Bedienfeld schließen"><i></i></button>
+          <div class="sheet-head">
+            <button class="icon-btn sheet-back" id="sheet-back" aria-label="Zurück zur Teileliste" hidden></button>
+            <h2 id="sheet-title">–</h2>
+            <button class="icon-btn" id="sheet-close" aria-label="Schließen"></button>
+          </div>
+        </div>
+        <div class="sheet-body" id="sheet-body">
+          <div class="sheet-pane" data-pane="coffee"></div>
+          <div class="sheet-pane" data-pane="view"></div>
+          <div class="sheet-pane" data-pane="parts"></div>
+          <div class="sheet-pane" data-pane="docs"></div>
+          <div class="sheet-pane" data-pane="maint"></div>
+          <div class="sheet-pane" data-pane="data"></div>
+        </div>
+        <div class="sheet-foot" id="sheet-foot"></div>
+      </section>
       <div id="loading" class="loading"><span class="spinner"></span><span id="loading-text">Modell wird aufgebaut …</span></div>
       <div id="empty" class="empty" hidden>
         <p>Noch keine Baugruppen vorhanden.</p>
@@ -94,10 +114,28 @@
         <button id="v-iso-asm" class="tbtn" title="Baugruppe der Auswahl isolieren (B)" disabled>Baugruppe</button>
         <button id="v-ghost" class="tbtn" title="Rest beim Isolieren als Geist zeigen (G)" aria-pressed="true">Geist</button>
         <button id="v-all" class="tbtn icon" title="Alles einblenden, Isolierung aufheben (Esc)" aria-label="Alles einblenden"></button>
+        <button id="v-trester" class="tbtn" title="Tresterbehälter (Kaffeesatz) zeigen: Schale herausziehen und hinzoomen">Trester</button>
+      </div>
+      <div class="tgroup" data-group="presets">
+        <span class="tlabel">Blick</span>
+        <div class="seg wide">
+          <button class="tbtn" data-preset="front">Vorne</button>
+          <button class="tbtn" data-preset="right">Seite</button>
+          <button class="tbtn" data-preset="top">Oben</button>
+          <button class="tbtn" data-preset="iso">Schräg</button>
+        </div>
       </div>
     </footer>
+
+    <nav id="tabbar" aria-label="Bereiche">
+      <button class="tb" data-sheet="coffee" aria-pressed="false"><span class="tb-ic" data-ic="espresso"></span><span>Kaffee</span></button>
+      <button class="tb" data-sheet="view" aria-pressed="false"><span class="tb-ic" data-ic="cube"></span><span>Ansicht</span></button>
+      <button class="tb" data-sheet="parts" aria-pressed="false"><span class="tb-ic" data-ic="tree"></span><span>Teile</span></button>
+      <button class="tb" data-sheet="maint" aria-pressed="false"><span class="tb-ic" data-ic="wrench"></span><span>Wartung</span><i class="tb-badge" hidden></i></button>
+      <button class="tb" data-sheet="data" aria-pressed="false"><span class="tb-ic" data-ic="chart"></span><span>Daten</span></button>
+    </nav>
   </div>
-  <script>if (matchMedia("(max-width: 760px)").matches) document.getElementById("app").classList.remove("tree-open", "insp-open");</script>
+  <script>if (matchMedia("(max-width: 899px)").matches) document.getElementById("app").classList.remove("tree-open", "insp-open");</script>
   <script type="module" src="ui/app.js"></script>
 </body>
 </html>
