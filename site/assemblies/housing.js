@@ -390,7 +390,16 @@ export function build(ctx) {
     legR.push(bx(RO + 1.5, 116, 87.5, 92, 205.5, 212.6, 0.4));
     for (const y of [20, 50, 75]) legR.push(bx(RO + 1.5, 116.2, y - 0.6, y + 0.6, 204, 212.6, 0.3)); // Stützrippen zur Wange
     const legRG = kit.mergeParts(legR);
-    P({ number: '128', name: 'Einschubrahmen Abtropfschale/Trester', material: 'ABS', spec: '2 Rahmenschenkel 7/3 × 86 × 2,5, Öffnung 226 × 86 R9 (≥ Blende 224 × 84), Führungskragen 12,5 tief, Abdeckleiste 58 × 4,5 je Seite hinter der Blendenfuge, Rippen', mesh: kit.mergeParts([legRG, mirrorX(legRG)]), mat: 'plasticGloss', explode: [0, -20, 130], step: 114.2 });
+    // Fugensteg zwischen Schalenblende (bis x 55,75) und Trester-Blende (ab x 57,25): deckt die senkrechte Fuge der beiden
+    // getrennten Einschübe ab (x 55,3…57,7 zwischen Nischenwange 845 und Tresterbehälter 814), oben in die Abdeckleiste
+    // übergehend; unten vor der Bodenrahmen-Abkantung (z 206,5…208) nur flach.
+    const MUL = [55.3, 57.7];
+    const mullion = [
+      bx(MUL[0], MUL[1], 13.6, 92, 200, 209.5, 0.4),
+      bx(MUL[0], MUL[1], 8.6, 13.6, 208.2, 209.5, 0.3),
+      bx(MUL[0] - 0.8, MUL[1] + 0.8, 13.6, 15.2, 196, 206.2, 0.3),        // Fuß auf dem Bodenrahmen
+    ];
+    P({ number: '128', name: 'Einschubrahmen Abtropfschale/Trester', material: 'ABS', spec: '2 Rahmenschenkel 7/3 × 86 × 2,5, Öffnung 226 × 86 R9 (≥ Blenden 168 + 55 × 84,5), Fugensteg 2,4 × 83 zwischen Schalen- und Trester-Einschub, Führungskragen 12,5 tief, Abdeckleiste 58 × 4,5 je Seite hinter der Blendenfuge, Rippen', mesh: kit.mergeParts([legRG, mirrorX(legRG), ...mullion]), mat: 'plasticGloss', explode: [0, -20, 130], step: 114.2 });
 
     // 129 Schachtrückwand (hinter dem Tresterbehälter): schließt den Einschubschacht nach hinten; Höhe folgt den
     // Nachbarn (links unter Wasser-Dock/Tank bis y 52, Mitte bis y 88, rechts unter Brühgruppen-Halteplatte bis y 57).

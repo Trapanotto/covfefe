@@ -486,8 +486,8 @@ function buildControls() {
           ['tray', 'Abtropfschale', 'Leeren'], ['trester', 'Tresterbehälter', 'Leeren'],
         ].map(([k, n, a]) => `
           <div class="lvl" data-l="${k}">
-            <span class="ln">${n}${k === 'trester' ? '<small>Kaffeesatz, hinter der Schale</small>' : ''}</span><span class="lv" data-v></span>
-            <span class="lacts">${k === 'trester' ? '<button class="tbtn sm" data-show="trester" title="Schale herausziehen und Tresterbehälter zeigen">Zeigen</button>' : ''}<button class="tbtn sm" data-act="${k}">${a}</button></span>
+            <span class="ln">${n}${k === 'trester' ? '<small>Kaffeesatz, Front rechts unten</small>' : ''}</span><span class="lv" data-v></span>
+            <span class="lacts">${k === 'trester' ? '<button class="tbtn sm" data-show="trester" title="Tresterbehälter herausziehen und zeigen">Zeigen</button>' : ''}<button class="tbtn sm" data-act="${k}">${a}</button></span>
             <span class="lb"><i></i></span>
           </div>`).join('')}
       </div>
@@ -534,7 +534,7 @@ function buildControls() {
   E.levels.milk.btn.onclick = () => M.refillMilk();
   E.levels.tray.btn.onclick = () => M.emptyTray();
   E.levels.trester.btn.onclick = () => emptyTrester();
-  E.levels.trester.show.onclick = () => (state.trayInserted ? showTrester() : M.setTray(true));
+  E.levels.trester.show.onclick = () => (state.tresterInserted !== false ? showTrester() : M.setTrester(true));
   E.toggles.door.onclick = () => M.setDoor(!state.doorOpen);
   E.toggles.tray.onclick = () => M.setTray(!state.trayInserted);
   E.toggles.group.onclick = () => M.setGroup(!state.groupInserted);
@@ -600,6 +600,7 @@ function phaseKind() {
 }
 const FAULT_TARGET = { 'Wasser nachfüllen': 'tank', 'Bohnen nachfüllen': 'beans', 'Milch nachfüllen': 'milk', 'Schale leeren': 'tray', 'Trester leeren': 'trester' };
 const FAULT_TOGGLE = { 'Servicetür offen': 'door', 'Abtropfschale fehlt': 'tray', 'Brühgruppe fehlt': 'group' };
+const FAULT_SHOW = { 'Tresterbehälter fehlt': 'trester' }; // Störung → „Einschieben“-Knopf hervorheben
 
 function updateControls(force) {
   const s = state, E = ui.els;
@@ -654,18 +655,21 @@ function updateControls(force) {
     L.btn.classList.toggle('primary', FAULT_TARGET[fault] === k);
     warnAny ||= full || FAULT_TARGET[fault] === k;
   }
-  // Trester-Aktionen: nicht während eines Bezugs (Schale ziehen = Not-Halt) und nicht doppelt
-  const tb = `${!!s.active}|${tresterJob.busy}|${s.trayInserted}`;
+  // Trester-Aktionen: nicht während eines Bezugs (Behälter ziehen = Not-Halt) und nicht doppelt
+  const trIn = s.tresterInserted !== false;
+  const tb = `${!!s.active}|${tresterJob.busy}|${trIn}|${fault}`;
   if (force || ui.last.tb !== tb) {
     ui.last.tb = tb;
     const off = !!s.active || tresterJob.busy;
     E.levels.trester.btn.disabled = E.levels.trester.show.disabled = off;
-    // Schale draußen: „Zeigen“ wird zu „Einschieben“
-    E.levels.trester.show.textContent = s.trayInserted || tresterJob.busy ? 'Zeigen' : 'Einschieben';
-    E.levels.trester.show.title = s.trayInserted ? 'Schale herausziehen und Tresterbehälter zeigen' : 'Schaleneinschub wieder einschieben';
+    // Behälter draußen: „Zeigen“ wird zu „Einschieben“ (auch während eines Bezugs erlaubt, nur nicht während „Leeren“)
+    if (!trIn && !tresterJob.busy) E.levels.trester.show.disabled = false;
+    E.levels.trester.show.textContent = trIn || tresterJob.busy ? 'Zeigen' : 'Einschieben';
+    E.levels.trester.show.title = trIn ? 'Tresterbehälter herausziehen und zeigen' : 'Tresterbehälter wieder einschieben';
+    E.levels.trester.show.classList.toggle('primary', FAULT_SHOW[fault] === 'trester');
     const vt = $('#v-trester'); if (vt) vt.disabled = off;
   }
-  if (FAULT_TOGGLE[fault]) warnAny = true;
+  if (FAULT_TOGGLE[fault] || FAULT_SHOW[fault]) warnAny = true;
   const badge = document.querySelector('#tabbar .tb-badge');
   if (badge && badge.hidden === warnAny) badge.hidden = !warnAny;
   const tg = `${s.doorOpen}|${s.trayInserted}|${s.groupInserted}|${fault}|${s.active}`;
@@ -870,12 +874,12 @@ function viewPreset(name) {
 
 // ---------------------------------------------------------------- Tresterbehälter (Kaffeesatz) finden / leeren
 const TRESTER_NO = '814';
-const TRAY_PULL_MM = 265; // Auszugsweg des Schaleneinschubs (assemblies/front.js)
+const TRESTER_PULL_MM = 255; // Auszugsweg des Tresterbehälters (assemblies/front.js TRESTER_PULL; Schale: TRAY_PULL 170)
 const tresterJob = { busy: false };
 /** Teil markieren, ohne Datenblatt/Sheet zu wechseln (Wartung bleibt sichtbar) */
 function quietSelect(p) { ui.quiet = true; try { viewer.select(p); } finally { ui.quiet = false; } }
 function tresterPart() { return registry.parts.find((p) => p.number === TRESTER_NO) || null; }
-/** Box des Behälters – bei noch eingeschobener Schale schon um den Auszugsweg nach vorne versetzt */
+/** Box des Behälters – bei noch eingeschobenem Behälter schon um den Auszugsweg nach vorne versetzt */
 function tresterBox(p, pulling) {
   const box = new THREE.Box3();
   p.node.updateWorldMatrix(true, true);
@@ -885,17 +889,17 @@ function tresterBox(p, pulling) {
     box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld));
   });
   if (box.isEmpty()) box.setFromObject(p.node);
-  if (pulling) box.translate(new THREE.Vector3(0, 0, TRAY_PULL_MM * 0.001));
+  if (pulling) box.translate(new THREE.Vector3(0, 0, TRESTER_PULL_MM * 0.001));
   return box;
 }
-/** Kamera schräg von vorne oben auf den Behälter, mit etwas Umfeld (Schale, Front) */
+/** Kamera schräg von vorne rechts oben auf den Behälter, mit etwas Umfeld (Front, Schale) */
 function frameTrester(p, pulling) { fitBox(tresterBox(p, pulling), [0.55, 0.5, 1], { margin: isMobile() ? 2.1 : 2.8, animate: true }); }
-/** „Zeigen“: Schaleneinschub herausziehen, Kamera auf den Tresterbehälter, markieren */
+/** „Zeigen“: nur den Tresterbehälter herausziehen (Schale bleibt drin), Kamera auf den Behälter, markieren */
 function showTrester() {
   const p = tresterPart();
   if (!p || state.active || tresterJob.busy) return false;
-  const pulling = !!state.trayInserted;
-  sim.maintenance.setTray(false);
+  const pulling = state.tresterInserted !== false;
+  sim.maintenance.setTrester(false);
   if (viewer.iso.mode) viewer.isolate(null);
   if (!p.node.visible || !p.asm.visible) resetAll();
   quietSelect(p);
@@ -903,20 +907,20 @@ function showTrester() {
   updateControls(true);
   return true;
 }
-/** „Leeren“: herausziehen, Trester leeren, nach ~1,5 s wieder einschieben (falls er vorher drin war) */
+/** „Leeren“: nur den Behälter herausziehen, Trester leeren, nach ~1,5 s wieder einschieben (falls er vorher drin war) */
 function emptyTrester() {
   if (state.active || tresterJob.busy) return;
   const p = tresterPart();
   if (!p) { sim.maintenance.emptyTrester(); return; }
-  const wasIn = !!state.trayInserted;
+  const wasIn = state.tresterInserted !== false;
   tresterJob.busy = true;
-  sim.maintenance.setTray(false);
+  sim.maintenance.setTrester(false);
   if (viewer.iso.mode) viewer.isolate(null);
   quietSelect(p);
   frameTrester(p, wasIn);
   setTimeout(() => sim.maintenance.emptyTrester(), wasIn ? 800 : 250);
   setTimeout(() => {
-    if (wasIn && !state.active) sim.maintenance.setTray(true);
+    if (wasIn && !state.active) sim.maintenance.setTrester(true);
     tresterJob.busy = false;
     updateControls(true);
   }, wasIn ? 2300 : 1750);

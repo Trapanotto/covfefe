@@ -147,7 +147,7 @@ export function createSimulation() {
       cupVolume: 0, milkFoam: 0, spoutHeight: num(settings.spoutHeight, 100, 70, 140),
       coffeeFlow: 0, milkFlow: 0, hotWaterFlow: 0,
       tankLevel: 1, beanLevel: 1, trayLevel: 0, milkLevel: 1, tresterCount: 0,
-      fanRpm: 0, doorOpen: false, trayInserted: true, groupInserted: true,
+      fanRpm: 0, doorOpen: false, trayInserted: true, tresterInserted: true, groupInserted: true,
       t: 0,
       // Telemetrie
       extraction: 0, tds: 0, brewRatio: 0, coffeeVolume: 0, dose: 0,
@@ -300,6 +300,7 @@ export function createSimulation() {
     if (!state.groupInserted) return 'Brühgruppe fehlt';
     if (state.doorOpen) return 'Servicetür offen';
     if (!state.trayInserted) return 'Abtropfschale fehlt';
+    if (!state.tresterInserted) return 'Tresterbehälter fehlt';
     if (trayWater >= TRAY_CAPACITY) return 'Schale leeren';
     if (need.coffee && state.tresterCount >= TRESTER_CAPACITY) return 'Trester leeren';
     if (tank < TANK_RESERVE) return 'Wasser nachfüllen';
@@ -424,7 +425,7 @@ export function createSimulation() {
     if (state.phase !== 'Fehler' || state.message !== message) enter(message === 'Ausgeschaltet' ? 'Ausgeschaltet' : 'Fehler', message);
   }
 
-  // Sofortabschaltung (Tür, Brühgruppe, Schale, Netz): Ventile stromlos → Leitung entlastet in die Schale
+  // Sofortabschaltung (Tür, Brühgruppe, Schale, Tresterbehälter, Netz): Ventile stromlos → Leitung entlastet in die Schale
   function emergencyStop(message) {
     if (!job) return;
     if (state.puck > 0 || state.crank > 1e-3) pendingEject = true;
@@ -809,6 +810,7 @@ export function createSimulation() {
       else if (!state.groupInserted) emergencyStop('Brühgruppe fehlt');
       else if (state.doorOpen) emergencyStop('Servicetür offen');
       else if (!state.trayInserted) emergencyStop('Abtropfschale fehlt');
+      else if (!state.tresterInserted) emergencyStop('Tresterbehälter fehlt');
     }
     if (job) {
       state.elapsed += dt;
@@ -852,7 +854,7 @@ export function createSimulation() {
       beansEmpty: beans < num(settings.dose, 9, 1, 16),
       milkEmpty: milk < MILK_RESERVE,
       trayFull: trayWater >= TRAY_CAPACITY, trayInserted: s.trayInserted,
-      tresterFull: s.tresterCount >= TRESTER_CAPACITY, tresterInserted: s.trayInserted,
+      tresterFull: s.tresterCount >= TRESTER_CAPACITY, tresterInserted: s.tresterInserted,
       doorOpen: s.doorOpen, groupInserted: s.groupInserted,
       groupHome: s.groupInserted && (s.crank < 0.01 || s.crank > 0.99),
       ntc: s.ntcTemp, steamNtc: s.steamTemp, pressure: s.pressure,
@@ -920,6 +922,12 @@ export function createSimulation() {
     setTray(inserted) {
       state.trayInserted = Boolean(inserted);
       if (!state.trayInserted) emergencyStop('Abtropfschale fehlt'); else clearIfFault('Abtropfschale fehlt');
+      publish();
+    },
+    /** Tresterbehälter 814 (eigener Einschub) gezogen/eingesetzt: gezogen = Not-Halt wie Schale, Quittierung beim Einsetzen */
+    setTrester(inserted) {
+      state.tresterInserted = Boolean(inserted);
+      if (!state.tresterInserted) emergencyStop('Tresterbehälter fehlt'); else clearIfFault('Tresterbehälter fehlt');
       publish();
     },
     setGroup(inserted) {

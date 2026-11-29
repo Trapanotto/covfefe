@@ -19,7 +19,7 @@ function findNaN(obj, path = 'state') {
 const CONTRACT = ['phase', 'powered', 'pumpOn', 'pumpFlow', 'pressure', 'opvFlow', 'heaterDuty', 'steamDuty', 'blockTemp',
   'steamTemp', 'valve3Open', 'steamValveOpen', 'milkValveOpen', 'drainValveOpen', 'grinderRpm', 'grindSetting', 'doserOpen',
   'crank', 'puck', 'puckWet', 'cupVolume', 'milkFoam', 'spoutHeight', 'coffeeFlow', 'milkFlow', 'hotWaterFlow', 'tankLevel',
-  'beanLevel', 'trayLevel', 'milkLevel', 'tresterCount', 'fanRpm', 'doorOpen', 'trayInserted', 'groupInserted', 't',
+  'beanLevel', 'trayLevel', 'milkLevel', 'tresterCount', 'fanRpm', 'doorOpen', 'trayInserted', 'tresterInserted', 'groupInserted', 't',
   'extraction', 'tds', 'brewRatio', 'ntcTemp', 'inletTemp', 'puckTemp', 'flowmeterPulses', 'heaterPowerW', 'milkTemp',
   'foamRatio', 'elapsed', 'brewElapsed', 'sensors', 'actuators', 'message'];
 
@@ -48,7 +48,7 @@ function run(sim, recipe, { frame = 1 / 60, maxT = 900 } = {}) {
   sim.step(0.1);
   const missing = CONTRACT.filter((k) => !(k in sim.state));
   ok(missing.length === 0, 'Zustandsvertrag vollständig', missing.join(', '));
-  for (const k of ['refillTank', 'refillBeans', 'refillMilk', 'emptyTray', 'emptyTrester', 'setDoor', 'setTray', 'setGroup'])
+  for (const k of ['refillTank', 'refillBeans', 'refillMilk', 'emptyTray', 'emptyTrester', 'setDoor', 'setTray', 'setTrester', 'setGroup'])
     ok(typeof sim.maintenance[k] === 'function', `maintenance.${k}`);
   sim.step(60);
   ok(sim.state.phase === 'Bereit', 'Aufheizen nach Einschalten → Bereit', `${sim.state.phase}, Block ${f(sim.state.blockTemp, 1)} °C`);
@@ -144,6 +144,8 @@ blocked('Milch', (sim) => { for (let i = 0; i < 5; i++) { sim.maintenance.refill
 blocked('Schale voll', (sim) => { for (let i = 0; i < 25; i++) { sim.maintenance.refillTank(); run(sim, 'rinse'); } }, 'espresso', 'Schale leeren');
 blocked('Schale fehlt', (sim) => sim.maintenance.setTray(false), 'espresso', 'Abtropfschale fehlt');
 blocked('Trester voll', (sim) => { for (let i = 0; i < 12; i++) { sim.maintenance.refillTank(); sim.maintenance.refillBeans(); sim.maintenance.emptyTray(); run(sim, 'espresso'); } }, 'espresso', 'Trester leeren');
+blocked('Tresterbehälter fehlt', (sim) => sim.maintenance.setTrester(false), 'espresso', 'Tresterbehälter fehlt');
+blocked('Tresterbehälter fehlt (Heißwasser)', (sim) => sim.maintenance.setTrester(false), 'hotwater', 'Tresterbehälter fehlt');
 blocked('Servicetür', (sim) => sim.maintenance.setDoor(true), 'espresso', 'Servicetür offen');
 blocked('Brühgruppe', (sim) => { sim.maintenance.setDoor(true); sim.maintenance.setGroup(false); sim.maintenance.setDoor(false); }, 'espresso', 'Brühgruppe fehlt');
 blocked('Ausgeschaltet', (sim) => sim.setPower(false), 'espresso', 'Ausgeschaltet');
@@ -170,6 +172,37 @@ blocked('Ausgeschaltet', (sim) => sim.setPower(false), 'espresso', 'Ausgeschalte
   sim.maintenance.setDoor(false); sim.step(0.1);
   const r = run(sim, 'espresso');
   ok(r.phases[0] === 'Auswurf' && sim.state.phase === 'Fertig' && sim.state.tresterCount === 2, 'Nächster Bezug räumt alte Kammer zuerst', r.phases.join(' → '));
+}
+// Tresterbehälter wird während der Extraktion gezogen → Sofortstopp, Quittierung nach Einsetzen, Schale bleibt drin
+{
+  const sim = createSimulation(); sim.step(60);
+  ok(sim.state.tresterInserted === true && sim.state.sensors.tresterInserted === true, 'Tresterbehälter Default eingesetzt');
+  sim.start('espresso');
+  while (sim.state.phase !== 'Extraktion') sim.step(0.05);
+  sim.step(3);
+  sim.maintenance.setTrester(false);
+  ok(!sim.state.active && sim.state.message === 'Tresterbehälter fehlt' && !sim.state.pumpOn && sim.state.pressure === 0 && sim.state.trayInserted,
+    'Trester gezogen während Extraktion → Stopp (Schale bleibt drin)', `${sim.state.phase} / ${sim.state.message}`);
+  ok(Math.abs(sim.state.balance.waterError) < 0.1, 'Massenbilanz nach Trester-Notstopp', sim.state.balance.waterError.toExponential(2));
+  ok(sim.state.sensors.tresterInserted === false, 'Sensor tresterInserted folgt dem Behälter');
+  sim.step(2);
+  ok(sim.state.phase === 'Fehler' && sim.state.message === 'Tresterbehälter fehlt' && !sim.start('espresso'), 'Trester draußen: Störung bleibt, Start gesperrt');
+  sim.maintenance.emptyTrester();
+  ok(sim.state.tresterCount === 0, 'Trester leeren bei gezogenem Behälter');
+  sim.maintenance.setTrester(true); sim.step(0.1);
+  ok(sim.state.phase !== 'Fehler', 'Trester eingesetzt → Störung quittiert', `${sim.state.phase} / ${sim.state.message}`);
+  const r = run(sim, 'espresso');
+  ok(r.phases[0] === 'Auswurf' && sim.state.phase === 'Fertig' && sim.state.tresterCount === 2, 'Nach Trester-Stopp: alte Kammer zuerst geräumt, Bezug fertig', r.phases.join(' → '));
+}
+// Schale gezogen lässt den Tresterbehälter unberührt (getrennte Einschübe)
+{
+  const sim = createSimulation(); sim.step(60);
+  sim.maintenance.setTray(false); sim.step(0.5);
+  ok(sim.state.tresterInserted === true && sim.state.message === 'Abtropfschale fehlt', 'Schale gezogen: Trester bleibt eingesetzt');
+  sim.maintenance.setTrester(false); sim.maintenance.setTray(true); sim.step(0.5);
+  ok(sim.state.message === 'Tresterbehälter fehlt', 'Schale zurück, Trester fehlt → nächste Störung', sim.state.message);
+  sim.maintenance.setTrester(true); sim.step(0.5);
+  ok(sim.state.phase !== 'Fehler', 'Beide eingesetzt → keine Störung', `${sim.state.phase} / ${sim.state.message}`);
 }
 // Brühgruppe entnehmen mit Puck
 {

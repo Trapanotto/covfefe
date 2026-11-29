@@ -147,5 +147,5 @@ Alle Felder optional lesen (Default = Ruhezustand). Einheiten in Klammern.
 | `cupVolume` (ml), `milkFoam` (ml), `spoutHeight` (mm, 70–140) | Tasse, Auslauf |
 | `coffeeFlow`, `milkFlow`, `hotWaterFlow` (ml/s) | Ströme am Auslauf |
 | `tankLevel`, `beanLevel`, `trayLevel`, `milkLevel` (0–1), `tresterCount` | Füllstände |
-| `fanRpm`, `doorOpen`, `trayInserted`, `groupInserted` | Lüfter, Sensoren |
+| `fanRpm`, `doorOpen`, `trayInserted`, `tresterInserted`, `groupInserted` | Lüfter, Sensoren (Schale und Tresterbehälter sind getrennte Einschübe) |
 | `t` (s) | Simulationszeit für zyklische Animation |
