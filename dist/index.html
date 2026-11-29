@@ -82,56 +82,60 @@
           <button hidden type="button" data-focus="group">Brühgruppe</button>
         </div>
 
-        <div class="viewer-dock">
-          <div class="dock-top">
-            <div class="part-nav" role="group" aria-label="Bauteilinspektion">
-              <div class="part-pills">
-                <button type="button" data-part="" aria-pressed="true">Gesamt</button>
-                <button type="button" data-part="hoses" aria-pressed="false">Hydraulik</button>
-                <button type="button" data-part="controller" aria-pressed="false">Platine</button>
-                <button type="button" data-part="pump" aria-pressed="false">Pumpe</button>
-                <button type="button" data-part="flowmeter" aria-pressed="false">Flowmeter</button>
-                <button type="button" data-part="valve" aria-pressed="false">3-Wege &amp; OPV</button>
-                <button type="button" data-part="heater" aria-pressed="false">Thermoblock</button>
-                <button type="button" data-part="group" aria-pressed="false">Brühgruppe</button>
-                <button type="button" data-part="grinder" aria-pressed="false">Mahlwerk</button>
-                <button type="button" data-part="trester" aria-pressed="false">Trester</button>
-                <button type="button" data-part="steam" aria-pressed="false">Dampfblock</button>
-                <button type="button" data-part="rear" aria-pressed="false">Rückraum &amp; Lüfter</button>
-                <button type="button" data-part="steamwand" aria-pressed="false">Dampflanze</button>
-                <button type="button" data-part="sensors" aria-pressed="false">Sensorik</button>
-                <button type="button" data-part="powder" aria-pressed="false">Pulver &amp; Mahlgrad</button>
-                <button type="button" data-part="ui" aria-pressed="false">Bedienfeld</button>
-                <button type="button" data-part="tank" aria-pressed="false">Tank &amp; Filter</button>
-                <button type="button" data-part="drip" aria-pressed="false">Schale</button>
-                <button type="button" data-part="cup" aria-pressed="false">Tasse</button>
-                <button type="button" data-part="service" aria-pressed="false">Service</button>
-              </div>
-              <select id="part" aria-label="Bauteil auswählen">
-                <option value="">Gesamtansicht</option>
-                <option value="hoses">Hydraulik &amp; Schläuche</option>
-                <option value="controller">Leistungs- &amp; Steuerplatine</option>
-                <option value="pump">Vibrationspumpe</option>
-                <option value="flowmeter">Durchflussmesser (Flowmeter)</option>
-                <option value="valve">3-Wege-Ventil &amp; OPV</option>
-                <option value="heater">Thermoblock</option>
-                <option value="group">Brühgruppe</option>
-                <option value="grinder">Mahlwerk</option>
-                <option value="trester">Tresterbehälter</option>
-                <option value="steam">Dampf-Thermoblock</option>
-                <option value="rear">Rückraum, Lüfter &amp; EMV</option>
-                <option value="hopper">Bohnenbehälter</option>
-                <option value="steamwand">Dampf-/Heißwasserventile &amp; Dampflanze</option>
-                <option value="sensors">Sensorik &amp; Schalter</option>
-                <option value="powder">Pulverschacht, Mahlgrad-Stellmotor &amp; Tassenwärmer</option>
-                <option value="ui">Bedienfeld &amp; Tastplatine</option>
-                <option value="tank">Wassertank, Filter &amp; Schwimmer</option>
-                <option value="drip">Abtropfschale &amp; Schale-voll-Schwimmer</option>
-                <option value="cup">Auslauf &amp; Tasse</option>
-                <option value="service">Serviceklappe</option>
-              </select>
-            </div>
+        <nav class="part-rail" aria-label="Bauteilinspektion">
+          <span class="rail-head">Übersicht</span>
+          <button type="button" data-part="" aria-pressed="true">Gesamt</button>
+          <button type="button" data-part="ui" aria-pressed="false">Bedienfeld</button>
+          <button type="button" data-part="service" aria-pressed="false">Service &amp; Netz</button>
+          <span class="rail-head">Wasserweg</span>
+          <button type="button" data-part="tank" aria-pressed="false">Tank &amp; Filter</button>
+          <button type="button" data-part="hoses" aria-pressed="false">Hydraulik</button>
+          <button type="button" data-part="flowmeter" aria-pressed="false">Flowmeter</button>
+          <button type="button" data-part="pump" aria-pressed="false">Pumpe</button>
+          <button type="button" data-part="valve" aria-pressed="false">3-Wege &amp; OPV</button>
+          <button type="button" data-part="drip" aria-pressed="false">Abtropfschale</button>
+          <span class="rail-head">Thermik &amp; Dampf</span>
+          <button type="button" data-part="heater" aria-pressed="false">Thermoblock</button>
+          <button type="button" data-part="steam" aria-pressed="false">Dampfblock</button>
+          <button type="button" data-part="steamwand" aria-pressed="false">Dampflanze</button>
+          <span class="rail-head">Kaffee</span>
+          <button type="button" data-part="grinder" aria-pressed="false">Mahlwerk</button>
+          <button type="button" data-part="powder" aria-pressed="false">Pulver &amp; Mahlgrad</button>
+          <button type="button" data-part="group" aria-pressed="false">Brühgruppe</button>
+          <button type="button" data-part="trester" aria-pressed="false">Trester</button>
+          <button type="button" data-part="cup" aria-pressed="false">Tasse</button>
+          <span class="rail-head">Elektrik</span>
+          <button type="button" data-part="controller" aria-pressed="false">Platine</button>
+          <button type="button" data-part="sensors" aria-pressed="false">Sensorik</button>
+          <button type="button" data-part="rear" aria-pressed="false">Rückraum &amp; Lüfter</button>
+        </nav>
 
+        <div class="viewer-dock">
+          <p id="partdesc" hidden></p>
+          <div class="dock-row">
+            <select id="part" aria-label="Bauteil auswählen">
+              <option value="">Gesamtansicht</option>
+              <option value="hoses">Hydraulik &amp; Schläuche</option>
+              <option value="controller">Leistungs- &amp; Steuerplatine</option>
+              <option value="pump">Vibrationspumpe</option>
+              <option value="flowmeter">Durchflussmesser (Flowmeter)</option>
+              <option value="valve">3-Wege-Ventil &amp; OPV</option>
+              <option value="heater">Thermoblock</option>
+              <option value="group">Brühgruppe</option>
+              <option value="grinder">Mahlwerk</option>
+              <option value="trester">Tresterbehälter</option>
+              <option value="steam">Dampf-Thermoblock</option>
+              <option value="rear">Rückraum, Lüfter &amp; EMV</option>
+              <option value="hopper">Bohnenbehälter</option>
+              <option value="steamwand">Dampf-/Heißwasserventile &amp; Dampflanze</option>
+              <option value="sensors">Sensorik &amp; Schalter</option>
+              <option value="powder">Pulverschacht, Mahlgrad-Stellmotor &amp; Tassenwärmer</option>
+              <option value="ui">Bedienfeld &amp; Tastplatine</option>
+              <option value="tank">Wassertank, Filter &amp; Schwimmer</option>
+              <option value="drip">Abtropfschale &amp; Schale-voll-Schwimmer</option>
+              <option value="cup">Auslauf &amp; Tasse</option>
+              <option value="service">Serviceklappe</option>
+            </select>
             <div class="actuator-bar" id="actuators" aria-label="Aktorstatus">
               <span class="act-led" data-act="heater"><i></i>PID-HEIZUNG</span>
               <span class="act-led" data-act="pump"><i></i>PUMPE</span>
@@ -145,10 +149,6 @@
               <span class="act-led" data-act="hotValve"><i></i>HEISSW.-V</span>
               <span class="act-led" data-act="cupWarmer"><i></i>TASSENW.</span>
             </div>
-          </div>
-
-          <div class="dock-bottom">
-            <p id="partdesc">Wähle ein Bauteil für die Detailansicht.</p>
             <small class="hint">Ziehen · Scrollen · Pfeiltasten · +/−</small>
           </div>
         </div>

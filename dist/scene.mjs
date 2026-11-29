@@ -69,7 +69,7 @@ export function initScene(container) {
   brushed.colorSpace = THREE.SRGBColorSpace;
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-  camera.position.set(4.85, 3.94, 8.9);
+  camera.position.set(4.56, 3.86, 8.37);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 2.15, 0);
   controls.enableDamping = true;
@@ -737,8 +737,8 @@ export function initScene(container) {
     selected = '';
     syncView();
     needsRender = true;
-    cameraGoal = new THREE.Vector3(4.85, 3.94, 8.9);
-    targetGoal = new THREE.Vector3(0, 2.49, 0);
+    cameraGoal = new THREE.Vector3(4.56, 3.86, 8.37);
+    targetGoal = new THREE.Vector3(0, 2.5, 0);
   }
 
   const markers = [...document.querySelectorAll('[data-focus]')].map((button) => ({
@@ -766,6 +766,10 @@ export function initScene(container) {
     const w = container.clientWidth || 600;
     const h = container.clientHeight || 480;
     camera.aspect = w / h;
+    // Bauteil-Leiste links: Bildmitte um die halbe Leistenbreite nach rechts verschieben
+    const shift = w >= 820 ? 80 : 0;
+    if (shift) camera.setViewOffset(w, h, -shift, 0, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   }

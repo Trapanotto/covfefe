@@ -226,7 +226,8 @@ function inspect(part) {
   } else {
     el('viewtitle').innerHTML = 'Brühwerk <em>01</em>';
   }
-  el('partdesc').textContent = partNotes[part] || 'Wähle ein Bauteil für die Detailansicht.';
+  el('partdesc').textContent = partNotes[part] || '';
+  el('partdesc').hidden = !partNotes[part];
   if (part) {
     if (['service', 'ui', 'drip', 'tank'].includes(part)) setView('outer');
     else if (part === 'hopper' && view === 'outer') setView('xray');
