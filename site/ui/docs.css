@@ -1,0 +1,110 @@
+/* Brühwerk 2 — Stückliste (bom.js) und Datenblatt (docs.js).
+   Nutzt die Variablen aus site/style.css; Akzent Kupfer, dunkel, Deutsch. */
+
+/* ---------------------------------------------------------------- Stückliste (Dialog) */
+.bom-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(6, 8, 10, 0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.bom-backdrop[hidden] { display: none !important; }
+
+.bom-dialog { display: flex; flex-direction: column; width: min(1120px, 100%); max-height: 100%; min-height: 0; background: var(--panel-solid, #16191e); border: 1px solid var(--line2, rgba(255, 255, 255, 0.12)); border-radius: 10px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5); color: var(--text, #d9dce1); overflow: hidden; }
+
+.bom-head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.07)); min-width: 0; }
+.bom-head h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
+.bom-head .bom-meta { margin-left: auto; color: var(--faint, #5d636c); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.bom-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.07)); }
+.bom-search { flex: 1 1 220px; min-width: 0; }
+.bom-search input,
+.bom-asm { width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--line, rgba(255, 255, 255, 0.07)); border-radius: 6px; background: rgba(0, 0, 0, 0.25); color: var(--text, #d9dce1); font: inherit; outline: none; }
+.bom-asm { flex: 0 1 260px; width: auto; min-width: 0; }
+.bom-asm option { background: #16191e; color: #d9dce1; }
+.bom-search input:focus,
+.bom-asm:focus { border-color: var(--accent-line, rgba(217, 123, 56, 0.45)); }
+
+.bom-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.bom-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.bom-table th, .bom-table td { text-align: left; vertical-align: middle; }
+.bom-table .num { text-align: right; font-family: var(--mono, monospace); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bom-table .act { text-align: right; width: 1%; white-space: nowrap; }
+
+.bom-table thead th { position: sticky; top: 0; z-index: 2; padding: 0; background: var(--panel-solid, #16191e); border-bottom: 1px solid var(--line2, rgba(255, 255, 255, 0.12)); color: var(--muted, #8b929c); font-weight: 500; white-space: nowrap; }
+.bom-table thead th.act { padding: 8px 10px; }
+.bom-table thead th button { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; width: 100%; height: 100%; padding: 8px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.bom-table thead th.num button { justify-content: flex-end; }
+.bom-table thead th button:hover { color: var(--text, #d9dce1); }
+.bom-table thead th small { color: var(--faint, #5d636c); font-size: 10.5px; }
+.bom-table thead th[aria-sort="ascending"] button::after { content: "▲"; color: var(--accent, #d97b38); font-size: 9px; }
+.bom-table thead th[aria-sort="descending"] button::after { content: "▼"; color: var(--accent, #d97b38); font-size: 9px; }
+
+.bom-table tbody td { padding: 6px 10px; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.07)); }
+.bom-table tbody tr:hover td { background: var(--hover, rgba(255, 255, 255, 0.045)); }
+.bom-table tbody tr.sel td { background: var(--accent-soft, rgba(217, 123, 56, 0.14)); }
+.bom-table tbody tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent, #d97b38); }
+.bom-table tr.bom-group th { padding: 10px 10px 5px; background: rgba(255, 255, 255, 0.025); color: var(--text, #d9dce1); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.07)); }
+.bom-table tr.bom-group th .num { color: var(--accent, #d97b38); font-family: var(--mono, monospace); margin-right: 4px; }
+.bom-name { min-width: 150px; }
+.bom-name small { display: block; color: var(--faint, #5d636c); font: 11px var(--mono, monospace); }
+.bom-show { height: 24px; padding: 0 9px; font-size: 12px; }
+.bom-empty { text-align: center; color: var(--faint, #5d636c); padding: 28px 10px !important; }
+
+.bom-table tfoot th,
+.bom-table tfoot td { position: sticky; bottom: 0; z-index: 1; padding: 8px 10px; background: var(--panel-solid, #16191e); border-top: 1px solid var(--line2, rgba(255, 255, 255, 0.12)); font-weight: 600; }
+
+.bom-foot { padding: 8px 16px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.07)); color: var(--faint, #5d636c); font-size: 11.5px; }
+
+/* ---------------------------------------------------------------- Datenblatt (Panel) */
+.docs-panel { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; width: min(360px, calc(100% - 20px)); min-height: 0; background: var(--panel, rgba(21, 24, 29, 0.9)); border: 1px solid var(--line, rgba(255, 255, 255, 0.07)); border-radius: var(--radius, 8px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1); color: var(--text, #d9dce1); }
+.docs-panel[hidden] { display: none !important; }
+.docs-body { padding: 0 0 10px; }
+
+.docs-sec { padding: 10px 12px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.07)); min-width: 0; }
+.docs-sec:first-child { border-top: 0; }
+.docs-sec h4 { margin: 0 0 8px; color: var(--muted, #8b929c); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.docs-head { display: grid; gap: 3px; }
+.docs-num { font: 11.5px var(--mono, monospace); color: var(--accent, #d97b38); }
+.docs-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.docs-asm { color: var(--muted, #8b929c); font-size: 12px; }
+
+.docs-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 12.5px; }
+.docs-dl dt { color: var(--faint, #5d636c); white-space: nowrap; }
+.docs-dl dd { margin: 0; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.docs-warn { display: block; margin-top: 2px; color: #e5a25a; font-size: 11px; }
+.docs-dl .muted { font-size: 11.5px; }
+
+.docs-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; }
+.docs-view { margin: 0; padding: 6px 6px 5px; min-width: 0; border: 1px solid var(--line, rgba(255, 255, 255, 0.07)); border-radius: 6px; background: rgba(0, 0, 0, 0.18); }
+.docs-view svg { display: block; width: 100%; height: auto; overflow: visible; }
+.docs-view figcaption { margin-top: 4px; color: var(--faint, #5d636c); font-size: 11px; text-align: center; }
+.docs-views svg * { vector-effect: non-scaling-stroke; }
+.docs-views .bbox { fill: none; stroke: var(--faint, #5d636c); stroke-width: 1px; stroke-dasharray: 3 3; }
+.docs-views .hull { fill: var(--accent-soft, rgba(217, 123, 56, 0.14)); stroke: var(--accent, #d97b38); stroke-width: 1.4px; stroke-linejoin: round; }
+.docs-views .dimln { fill: none; stroke: var(--muted, #8b929c); stroke-width: 1px; }
+.docs-views text { fill: var(--text, #d9dce1); font-family: var(--mono, monospace); }
+
+.docs-note { margin: 8px 0 0; color: var(--faint, #5d636c); font-size: 11px; }
+
+.docs-norms { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.docs-norms button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; border: 1px solid var(--line, rgba(255, 255, 255, 0.07)); border-radius: 6px; background: rgba(255, 255, 255, 0.02); color: var(--text, #d9dce1); font: 12px/1.35 var(--font, system-ui, sans-serif); text-align: left; cursor: pointer; }
+.docs-norms button:hover { border-color: var(--line2, rgba(255, 255, 255, 0.12)); background: var(--hover, rgba(255, 255, 255, 0.045)); }
+.docs-norms .n { flex: none; color: var(--faint, #5d636c); font: 11px var(--mono, monospace); }
+
+/* ---------------------------------------------------------------- Mobil */
+@media (max-width: 760px) {
+  .bom-backdrop { padding: 0; }
+  .bom-dialog { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .bom-head { padding-left: 12px; }
+  .bom-head h2 { font-size: 13px; }
+  .bom-tools { padding: 8px 10px; gap: 6px; }
+  .bom-asm { flex: 1 1 100%; }
+  .bom-table { font-size: 12px; }
+  .bom-table th, .bom-table td { padding-left: 7px; padding-right: 7px; }
+  .bom-table thead th button { padding: 8px 7px; }
+  .bom-opt { display: none !important; }
+  .bom-name { min-width: 120px; }
+
+  .docs-panel { top: auto; left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 72%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bom-backdrop, .docs-panel { transition: none; }
+}
